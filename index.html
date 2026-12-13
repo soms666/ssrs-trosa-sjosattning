@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="Hitta sjösättningsplatser för svävare. En guide för SSRS Trosa." />
+    <title>Sjösättningsplatser · SSRS Trosa</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="comments-config.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="SSRS Trosa, till toppen">
+        <span class="brand-mark" aria-hidden="true">≈</span>
+        <span><strong>SSRS TROSA</strong><small>SJÖSÄTTNINGSPLATSER</small></span>
+      </a>
+      <span class="topbar-tag">SVÄVARE · SVERIGE</span>
+    </header>
+
+    <main id="top">
+      <figure class="hero"><img src="assets/ssrs-svavare.jpeg" alt="Gul SSRS-svävare på snötäckt is" fetchpriority="high" /></figure>
+
+      <section class="search-section" aria-labelledby="search-title">
+        <div class="section-heading"><span class="section-number">01 / SÖK</span><h1 id="search-title">Var vill du sjösätta?</h1><p>Välj en ort i Sverige så visas närmaste sjösättningsplats först.</p></div>
+        <form id="location-form" class="location-form">
+          <label for="location-input">SÖK ORT</label>
+          <div class="input-row"><span class="search-icon" aria-hidden="true"></span><input id="location-input" type="search" placeholder="Exempel: Trosa, Gnesta, Nyköping" autocomplete="off" required /><button type="submit">Sök plats</button></div>
+        </form>
+        <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+        <div id="location-results" class="location-results" aria-label="Ortresultat"></div>
+        <div id="selected-location" class="selected-location" hidden></div>
+      </section>
+
+      <section class="places-section" aria-labelledby="places-title">
+        <div class="section-heading"><span class="section-number">02 / PLATSER</span><h2 id="places-title">Alla sjösättningsplatser</h2><p>Öppna vägbeskrivning i den kartapp du föredrar. Kontrollera alltid lokala förhållanden före användning.</p></div>
+        <div class="list-tools">
+          <div class="list-control"><label for="filter-input">FILTRERA LISTAN</label><input id="filter-input" type="search" placeholder="Sök sjö, ort eller plats..." /></div>
+          <div class="list-control"><label for="sort-select">SORTERA</label><select id="sort-select"><option value="name">Platsnamn (A–Ö)</option><option value="distance" disabled>Avstånd (närmast först)</option></select></div>
+          <span id="result-count"></span>
+        </div>
+        <div id="places" class="places-list"></div>
+        <p id="empty-state" class="empty-state" hidden>Inga platser matchar din sökning.</p>
+      </section>
+    </main>
+
+    <footer><span class="footer-brand">≈ <strong>SSRS TROSA</strong></span><span>Sjösättningsplatser för svävare</span><span>Kontrollera alltid åtkomst och förhållanden på plats.</span><span>Foto: @SonOfMorningStar</span></footer>
+  </body>
+</html>
