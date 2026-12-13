@@ -26,7 +26,7 @@ function addComments(card, ramp) {
   if (!commentsConfig.apiUrl || !commentsConfig.turnstileSiteKey || !ramp.googleUrl) return;
   const placeId = new URL(ramp.googleUrl).pathname.split('/').filter(Boolean).at(-1);
   const details = document.createElement('details'); details.className = 'comments';
-  const summary = document.createElement('summary'); summary.textContent = 'Kommentarer om platsen';
+  const summary = document.createElement('summary'); summary.textContent = 'Kommentarer om platsen'; summary.setAttribute('aria-label', `Kommentarer om ${ramp.name}`);
   const body = document.createElement('div'); body.className = 'comments-body';
   details.append(summary, body);
   details.addEventListener('toggle', async () => {
