@@ -7,7 +7,32 @@ const sort = document.querySelector('#sort-select');
 const results = document.querySelector('#location-results');
 const status = document.querySelector('#search-status');
 const commentsConfig = window.COMMENTS_CONFIG || {};
+const commentCounts = {};
 let turnstileScript;
+
+function updateCommentCount(card, count) {
+  const badge = card.querySelector('.comment-badge');
+  const hint = card.querySelector('.comments-hint');
+  if (!badge || !hint) return;
+  const label = `${count} ${count === 1 ? 'kommentar' : 'kommentarer'}`;
+  badge.hidden = count === 0;
+  badge.querySelector('.comment-badge-count').textContent = count;
+  badge.setAttribute('aria-label', label);
+  hint.textContent = count ? `${label} att läsa · Skriv en egen` : 'Läs eller skriv en kommentar';
+}
+
+async function loadCommentCounts() {
+  if (!commentsConfig.apiUrl) return;
+  try {
+    const response = await fetch(`${commentsConfig.apiUrl}/counts`);
+    if (!response.ok) return;
+    const data = await response.json();
+    for (const [placeId, count] of Object.entries(data.counts || {})) {
+      commentCounts[placeId] = Math.max(Number(commentCounts[placeId]) || 0, Number(count) || 0);
+    }
+    for (const card of places.querySelectorAll('.place-card')) updateCommentCount(card, commentCounts[card.dataset.placeId] || 0);
+  } catch { /* The comment form remains available if counts cannot be loaded. */ }
+}
 
 function loadTurnstile() {
   if (!turnstileScript) turnstileScript = new Promise((resolve, reject) => {
@@ -25,10 +50,24 @@ function loadTurnstile() {
 function addComments(card, ramp) {
   if (!commentsConfig.apiUrl || !commentsConfig.turnstileSiteKey || !ramp.googleUrl) return;
   const placeId = new URL(ramp.googleUrl).pathname.split('/').filter(Boolean).at(-1);
+  card.dataset.placeId = placeId;
+  const badge = document.createElement('button'); badge.type = 'button'; badge.className = 'comment-badge'; badge.title = `Läs kommentarer om ${ramp.name}`;
+  const badgeIcon = document.createElement('span'); badgeIcon.className = 'comment-glyph'; badgeIcon.setAttribute('aria-hidden', 'true');
+  const badgeCount = document.createElement('span'); badgeCount.className = 'comment-badge-count';
+  badge.append(badgeIcon, badgeCount);
+  card.querySelector('.place-name').append(badge);
   const details = document.createElement('details'); details.className = 'comments';
-  const summary = document.createElement('summary'); summary.textContent = 'Kommentarer om platsen'; summary.setAttribute('aria-label', `Kommentarer om ${ramp.name}`);
+  const summary = document.createElement('summary');
+  const summaryIcon = document.createElement('span'); summaryIcon.className = 'comment-glyph'; summaryIcon.setAttribute('aria-hidden', 'true');
+  const summaryText = document.createElement('span'); summaryText.className = 'comments-toggle-text';
+  const summaryTitle = document.createElement('strong'); summaryTitle.textContent = 'Kommentarer';
+  const summaryHint = document.createElement('small'); summaryHint.className = 'comments-hint';
+  summaryText.append(summaryTitle, summaryHint); summary.append(summaryIcon, summaryText);
   const body = document.createElement('div'); body.className = 'comments-body';
   details.append(summary, body);
+  card.append(details);
+  badge.addEventListener('click', () => { details.open = true; summary.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  updateCommentCount(card, commentCounts[placeId] || 0);
   details.addEventListener('toggle', async () => {
     if (!details.open || details.dataset.loaded) return;
     details.dataset.loaded = 'true';
@@ -52,6 +91,10 @@ function addComments(card, ramp) {
       const data = await response.json();
       for (const comment of data.comments.reverse()) showComment(comment);
       message.textContent = data.comments.length ? '' : 'Inga kommentarer ännu.';
+      if (!(placeId in commentCounts)) {
+        commentCounts[placeId] = data.comments.length;
+        updateCommentCount(card, commentCounts[placeId]);
+      }
     } catch { message.textContent = 'Kommentarerna kunde inte hämtas just nu. Stäng och öppna igen för att försöka på nytt.'; delete details.dataset.loaded; return; }
     const form = document.createElement('form'); form.className = 'comment-form';
     const heading = document.createElement('h3'); heading.textContent = 'Skriv en kommentar';
@@ -80,12 +123,13 @@ function addComments(card, ramp) {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Kommentaren kunde inte sparas.');
         showComment(data.comment); message.textContent = '';
+        commentCounts[placeId] = (Number(commentCounts[placeId]) || 0) + 1;
+        updateCommentCount(card, commentCounts[placeId]);
         comment.value = ''; feedback.textContent = 'Kommentaren är publicerad.';
       } catch (error) { feedback.textContent = error.message || 'Kommentaren kunde inte sparas.'; }
       finally { window.turnstile?.reset(widgetId); submit.disabled = false; }
     });
   });
-  card.append(details);
 }
 
 const distanceKm = (a, b) => {
@@ -169,5 +213,5 @@ document.querySelector('#location-form').addEventListener('submit', async event 
 });
 
 fetch('ramps.json').then(response => { if (!response.ok) throw new Error(); return response.json(); }).then(data => {
-  ramps = data; render();
+  ramps = data; render(); loadCommentCounts();
 }).catch(() => { places.textContent = 'Platslistan kunde inte laddas.'; });
