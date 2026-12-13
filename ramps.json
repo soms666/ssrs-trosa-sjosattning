@@ -12,14 +12,14 @@
     "longitude": 16.8407371
   },
   {
-    "name": "Frösjön Gnesta",
     "googleUrl": "https://maps.app.goo.gl/2Zxf4nGXm471YTJR8?g_st=ic",
+    "name": "Frösjön Gnesta",
     "latitude": 59.0493865,
     "longitude": 17.3097864
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/Lrrb2aSt7ZEHv6uo8?g_st=ic",
     "name": "Fågelöfjärden via havsbadet",
+    "googleUrl": "https://maps.app.goo.gl/Lrrb2aSt7ZEHv6uo8?g_st=ic",
     "latitude": 58.8719773,
     "longitude": 17.5764583
   },
@@ -30,44 +30,44 @@
     "longitude": 17.5708827
   },
   {
-    "name": "Hallbosjön Vrena",
     "googleUrl": "https://maps.app.goo.gl/vjtvyNxmjfD54TCQ8",
+    "name": "Hallbosjön Vrena",
     "latitude": 58.8527296,
     "longitude": 16.6957721
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/PFsrM7GG3F5kpN2y6?g_st=ic",
     "name": "Klämminge via Klämmingsbergsbadet Gnesta",
+    "googleUrl": "https://maps.app.goo.gl/PFsrM7GG3F5kpN2y6?g_st=ic",
     "latitude": 59.0808207,
     "longitude": 17.3118239
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/hJjDuXobKRD4wMWF9?g_st=ic",
     "name": "Klämmingen via Laxne",
+    "googleUrl": "https://maps.app.goo.gl/hJjDuXobKRD4wMWF9?g_st=ic",
     "latitude": 59.1652095,
     "longitude": 17.1908921
   },
   {
-    "name": "Långsjön via Vårdinge",
     "googleUrl": "https://maps.app.goo.gl/1WXebhuxi3rw25hYA?g_st=ic",
+    "name": "Långsjön via Vårdinge",
     "latitude": 58.9942202,
     "longitude": 17.4173759
   },
   {
-    "name": "Marsö Nyköpings skärgård",
     "googleUrl": "https://maps.app.goo.gl/4564cRXN4xCCBsDS8?g_st=ic",
+    "name": "Marsö Nyköpings skärgård",
     "latitude": 58.7292969,
     "longitude": 17.1694522
   },
   {
-    "name": "Mälaren via Mariefred",
     "googleUrl": "https://maps.app.goo.gl/bGXY4jeexvVDDM1P6?g_st=ic",
+    "name": "Mälaren via Mariefred",
     "latitude": 59.2593453,
     "longitude": 17.2257991
   },
   {
-    "name": "Mälaren via Stallarholmen",
     "googleUrl": "https://maps.app.goo.gl/RhZE8FXKyzeGqKNn9?g_st=ic",
+    "name": "Mälaren via Stallarholmen",
     "latitude": 59.3685004,
     "longitude": 17.201399
   },
@@ -90,8 +90,8 @@
     "longitude": 17.1304489
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/NrDbkvg79JcdpQTb7?g_st=ic",
     "name": "Sillen via Sund",
+    "googleUrl": "https://maps.app.goo.gl/NrDbkvg79JcdpQTb7?g_st=ic",
     "latitude": 58.9588836,
     "longitude": 17.4066457
   },
@@ -102,8 +102,8 @@
     "longitude": 17.3896425
   },
   {
-    "name": "SV Båven via Sibro Kvarn",
     "googleUrl": "https://maps.app.goo.gl/pc1hN5oJKUqkKfNo7?g_st=ic",
+    "name": "SV Båven via Sibro Kvarn",
     "latitude": 58.9508137,
     "longitude": 16.884665
   },
@@ -120,8 +120,8 @@
     "longitude": 17.454319
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/wvb9cXuAQsbLNkRAA?g_st=ic",
     "name": "Tvären via Mättinge",
+    "googleUrl": "https://maps.app.goo.gl/wvb9cXuAQsbLNkRAA?g_st=ic",
     "latitude": 58.7860626,
     "longitude": 17.4499929
   },
@@ -132,14 +132,14 @@
     "longitude": 17.3846911
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/QCTgQZq484bo5wPS8?g_st=ic",
     "name": "Yngern via Hökmossbadet Nykvarn",
+    "googleUrl": "https://maps.app.goo.gl/QCTgQZq484bo5wPS8?g_st=ic",
     "latitude": 59.1705997,
     "longitude": 17.4083006
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/7ENBSABj3JBFsj5i6?g_st=ic",
     "name": "Yngern via Sätravik",
+    "googleUrl": "https://maps.app.goo.gl/7ENBSABj3JBFsj5i6?g_st=ic",
     "latitude": 59.1399387,
     "longitude": 17.4572831
   },
@@ -150,8 +150,8 @@
     "longitude": 16.9673458
   },
   {
-    "name": "Kyrksjön Stjärnhov via Dammhagens bad",
     "googleUrl": "https://maps.app.goo.gl/8WJmkKtt21fi2uJG8?g_st=ic",
+    "name": "Kyrksjön Stjärnhov via Dammhagens bad",
     "latitude": 59.0927498,
     "longitude": 16.9948884
   }
