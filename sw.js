@@ -1,6 +1,7 @@
 self.addEventListener('push', event => {
   if (!event.data) return;
-  const { title, body } = event.data.json();
+  const data = event.data.json();
+  const { title, body } = data.notification || data;
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: 'assets/icon-192.png',

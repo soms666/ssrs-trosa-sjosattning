@@ -13,6 +13,7 @@ const authButton = document.querySelector('#auth-button');
 const menuButton = document.querySelector('#menu-button');
 const siteMenu = document.querySelector('#site-menu');
 const pushButton = document.querySelector('#push-button');
+const pushTestButton = document.querySelector('#push-test-button');
 const pushStatus = document.querySelector('#push-status');
 const manageButton = document.querySelector('#manage-button');
 const loginDialog = document.querySelector('#login-dialog');
@@ -64,8 +65,20 @@ if (!pushSupported) {
   pushStatus.textContent = 'På iPhone: lägg först till appen på hemskärmen. Notiser kräver en kompatibel webbläsare.';
 }
 else navigator.serviceWorker.getRegistration().then(async registration => {
-  if (registration && await registration.pushManager.getSubscription()) pushButton.textContent = 'Stäng av notiser';
+  if (registration && await registration.pushManager.getSubscription()) {
+    pushButton.textContent = 'Stäng av notiser';
+    pushTestButton.hidden = false;
+  }
 }).catch(() => {});
+
+pushTestButton.addEventListener('click', async () => {
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration || Notification.permission !== 'granted') throw new Error('Telefonen tillåter inte notiser för appen.');
+    await registration.showNotification('Testnotis', { body: 'Lokalt test från Sjösättingsplatser Enok.', icon: 'assets/icon-192.png' });
+    pushStatus.textContent = 'Lokal testnotis skapad. Kontrollera låsskärmen eller Notiscenter.';
+  } catch (error) { pushStatus.textContent = error.message || 'Kunde inte visa en lokal notis.'; }
+});
 
 pushButton.addEventListener('click', async () => {
   if (!pushSupported) return;
@@ -83,6 +96,7 @@ pushButton.addEventListener('click', async () => {
       if (!response.ok) throw new Error('Kunde inte stänga av notiser. Försök igen.');
       await subscription.unsubscribe();
       pushButton.textContent = 'Aktivera notiser';
+      pushTestButton.hidden = true;
       pushStatus.textContent = 'Notiser är avstängda på den här enheten.';
       return;
     }
@@ -102,6 +116,7 @@ pushButton.addEventListener('click', async () => {
       throw new Error('Kunde inte spara notiser. Försök igen.');
     }
     pushButton.textContent = 'Stäng av notiser';
+    pushTestButton.hidden = false;
     pushStatus.textContent = 'Du får nu notiser om nya kommentarer och platser.';
   } catch (error) { pushStatus.textContent = error.message || 'Kunde inte ändra notiser.'; }
   finally { pushButton.disabled = false; }
