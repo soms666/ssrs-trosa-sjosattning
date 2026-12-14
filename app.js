@@ -288,6 +288,10 @@ function render() {
     const icon = document.createElement('span'); icon.className = 'place-icon'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = '≈';
     const info = document.createElement('div');
     const name = document.createElement('div'); name.className = 'place-name'; name.textContent = ramp.name;
+    if (ramp.verifiedAt) {
+      const verified = document.createElement('span'); verified.className = 'verified-badge'; verified.textContent = 'Verifierad på plats';
+      name.append(verified);
+    }
     const meta = document.createElement('div'); meta.className = 'place-meta';
     const type = ramp.id?.startsWith('app-') ? `Tillagd via appen · GPS ±${Math.round(ramp.accuracyM)} m` : 'Sjösättningsplats';
     meta.textContent = ramp.latitude == null ? 'Kartnål ej verifierad · ingår inte i avståndssortering' : selectedLocation ? `${Math.round(distanceKm(selectedLocation, ramp))} km fågelvägen · ${sort.value === 'distance' && index === 0 ? 'Närmast i listan' : type}` : type;
@@ -317,11 +321,14 @@ function render() {
 
 function addPlaceEditor(card, ramp) {
   const details = document.createElement('details'); details.className = 'place-editor manage-only'; details.hidden = !authToken || !managingPlaces;
-  const summary = document.createElement('summary'); summary.textContent = 'Ändra eller ta bort plats';
+  const summary = document.createElement('summary'); summary.textContent = 'Verifiera, ändra eller ta bort plats';
   const form = document.createElement('form');
   const label = document.createElement('label'); label.textContent = 'Platsens namn';
   const name = document.createElement('input'); name.value = ramp.name; name.required = true; name.minLength = 2; name.maxLength = 100;
   label.append(name);
+  const verificationLabel = document.createElement('label'); verificationLabel.className = 'verification-label';
+  const verified = document.createElement('input'); verified.type = 'checkbox'; verified.checked = !!ramp.verifiedAt;
+  verificationLabel.append(verified, ' Jag har använt platsen och verifierar den');
   const position = document.createElement('p'); position.textContent = ramp.latitude == null ? 'Ingen verifierad kartnål.' : `Nuvarande kartnål: ${ramp.latitude.toFixed(6)}, ${ramp.longitude.toFixed(6)}`;
   const gps = document.createElement('button'); gps.type = 'button'; gps.textContent = 'Byt till min GPS-position';
   let newPosition = null;
@@ -346,7 +353,7 @@ function addPlaceEditor(card, ramp) {
   const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'remove-place'; remove.textContent = 'Ta bort plats';
   const feedback = document.createElement('p'); feedback.setAttribute('role', 'status');
   const buttons = document.createElement('div'); buttons.className = 'editor-buttons'; buttons.append(save, remove);
-  form.append(label, position, gps, buttons, feedback); details.append(summary, form); card.append(details);
+  form.append(label, verificationLabel, position, gps, buttons, feedback); details.append(summary, form); card.append(details);
   async function change(method, body) {
     const response = await fetch(`${commentsConfig.apiUrl}/places/${encodeURIComponent(ramp.id)}`, {
       method, headers: method === 'DELETE' ? { Authorization: `Bearer ${authToken}` } : authHeaders(),
@@ -360,8 +367,9 @@ function addPlaceEditor(card, ramp) {
   form.addEventListener('submit', async event => {
     event.preventDefault(); save.disabled = true; feedback.textContent = 'Sparar ändringar…';
     try {
-      await change('PATCH', { name: name.value.trim(), ...newPosition });
+      const { place } = await change('PATCH', { name: name.value.trim(), verified: verified.checked, ...newPosition });
       ramp.name = name.value.trim();
+      ramp.verifiedAt = place.verifiedAt;
       if (newPosition) {
         ramp.latitude = newPosition.latitude; ramp.longitude = newPosition.longitude; ramp.accuracyM = newPosition.accuracy;
         ramp.mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ramp.latitude},${ramp.longitude}`)}`;
@@ -482,7 +490,7 @@ fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`).then(response => { if (!
       const override = overrides.get(ramp.id);
       if (!override) return ramp;
       const changedPosition = override.latitude != null && override.longitude != null;
-      return { ...ramp, name: override.name || ramp.name,
+      return { ...ramp, name: override.name || ramp.name, verifiedAt: override.verifiedAt,
         latitude: changedPosition ? override.latitude : ramp.latitude,
         longitude: changedPosition ? override.longitude : ramp.longitude,
         ...(changedPosition ? { mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${override.latitude},${override.longitude}`)}` } : {}) };

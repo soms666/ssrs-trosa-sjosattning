@@ -73,6 +73,8 @@ h1,h2{font-weight:500;letter-spacing:-.035em}
 .place-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:15px;align-items:center;background:#fff;border:1px solid #d5d5d5;padding:17px 19px}
 .place-icon{width:40px;height:40px;background:#ffe500;display:grid;place-items:center;color:#171717;font-size:23px}
 .place-name{font-size:19px;font-weight:700;line-height:1.2}
+.verified-badge{display:inline-flex;align-items:center;gap:7px;margin-left:10px;padding:4px 8px;border-radius:4px;background:#d9f3dc;color:#145322;font-size:12px;font-weight:700;vertical-align:middle;white-space:nowrap}
+.verified-badge:before{content:'';width:10px;height:6px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg) translateY(-2px)}
 .place-meta{font-size:12px;color:#555;margin-top:5px}
 .place-actions{display:flex;gap:8px}
 .map-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:12px 14px;background:#ffe500;color:#171717;font-size:12px;white-space:nowrap}
@@ -110,6 +112,8 @@ h1,h2{font-weight:500;letter-spacing:-.035em}
 .place-editor form{display:grid;gap:12px;max-width:540px;padding:12px 0}
 .place-editor label{display:grid;gap:6px;font-size:13px;font-weight:700}
 .place-editor input{min-height:44px;padding:10px 12px;border:1px solid #aaa;font-size:16px}
+.place-editor .verification-label{display:flex;align-items:center;gap:8px;line-height:1.4}
+.place-editor .verification-label input{min-height:24px;width:24px;flex:none;accent-color:#145322}
 .place-editor p{margin:0;color:#555;font-size:13px;line-height:1.5}
 .place-editor button{min-height:44px;padding:10px 14px;font-weight:700}
 .place-editor button:disabled{opacity:.55}
