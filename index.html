@@ -2,6 +2,7 @@
 <html lang="sv">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://ssrs-trosa-comments.soms666-ssrs-trosa.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffe500" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,18 +13,22 @@
     <link rel="manifest" href="manifest.webmanifest?v=enok-1" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=comments-2" />
-    <script src="comments-config.js?v=comments-2" defer></script>
-    <script src="app.js?v=places-20261214" defer></script>
+    <link rel="stylesheet" href="styles.css?v=shared-login-3" />
+    <script src="comments-config.js?v=shared-login-2" defer></script>
+    <script src="app.js?v=shared-login-3" defer></script>
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="#top" aria-label="SSRS Trosa, till toppen">
-        <span class="brand-mark" aria-hidden="true">≈</span>
-        <span><strong>SSRS TROSA</strong><small>SJÖSÄTTNINGSPLATSER</small></span>
-      </a>
-      <span class="topbar-tag">SVÄVARE · SVERIGE</span>
+      <div class="brand">
+        <button id="menu-button" class="brand-mark" type="button" aria-label="Meny" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">≈</span></button>
+        <a class="brand-name" href="#top" aria-label="SSRS Trosa, till toppen"><strong>SSRS TROSA</strong><small>SJÖSÄTTNINGSPLATSER</small></a>
+      </div>
+      <nav id="site-menu" class="site-menu" aria-label="Meny" hidden>
+        <button id="manage-button" class="auth-only" type="button" hidden>Hantera platser</button>
+        <button id="auth-button" type="button">Logga in</button>
+      </nav>
     </header>
+    <p id="preview-banner" class="preview-banner" hidden>Förhandsversion · Platser och kommentarer som sparas här förs inte automatiskt över till den publika sidan.</p>
 
     <main id="top">
       <figure class="hero"><img src="assets/ssrs-svavare.jpeg" alt="Gul SSRS-svävare på snötäckt is" fetchpriority="high" /></figure>
@@ -39,6 +44,19 @@
         <div id="selected-location" class="selected-location" hidden></div>
       </section>
 
+      <section class="add-place-section manage-only" aria-labelledby="add-place-title" hidden>
+        <div class="section-heading"><span class="section-number">02 / BIDRA</span><h2 id="add-place-title">Saknas en plats?</h2><p>Om du står vid en sjösättningsplats kan du lägga till den med telefonens aktuella GPS-position. Kontrollera positionen innan du sparar.</p></div>
+        <button id="add-place-button" class="primary-button" type="button">Lägg till plats här</button>
+        <form id="add-place-form" class="add-place-form" hidden>
+          <label for="new-place-name">Platsens namn</label>
+          <input id="new-place-name" name="name" minlength="2" maxlength="100" required placeholder="Till exempel Långsjön via badplatsen" />
+          <button id="capture-position" type="button">Hämta min position</button>
+          <p id="position-status" role="status" aria-live="polite">Positionen har inte hämtats.</p>
+          <button id="save-place" class="primary-button" type="submit" disabled>Spara platsen</button>
+        </form>
+        <p id="add-place-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section class="places-section" aria-labelledby="places-title">
         <div class="section-heading"><span class="section-number">02 / PLATSER</span><h2 id="places-title">Alla sjösättningsplatser</h2><p>Öppna vägbeskrivning i den kartapp du föredrar. Kontrollera alltid lokala förhållanden före användning.</p></div>
         <div class="list-tools">
@@ -47,9 +65,21 @@
           <span id="result-count"></span>
         </div>
         <div id="places" class="places-list"></div>
+        <p id="places-status" role="status" aria-live="polite"></p>
         <p id="empty-state" class="empty-state" hidden>Inga platser matchar din sökning.</p>
       </section>
     </main>
+
+    <dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">
+      <form id="login-form">
+        <h2 id="login-title">Logga in för att bidra</h2>
+        <p>Samma lösenord används för att lägga till, ändra och ta bort platser samt skriva kommentarer.</p>
+        <label for="login-password">Gemensamt lösenord</label>
+        <input id="login-password" type="password" autocomplete="current-password" required />
+        <p id="login-status" role="status" aria-live="polite"></p>
+        <div class="login-actions"><button type="button" id="login-cancel">Avbryt</button><button class="primary-button" type="submit">Logga in</button></div>
+      </form>
+    </dialog>
 
     <footer><span class="footer-brand">≈ <strong>SSRS TROSA</strong></span><span>Sjösättningsplatser för svävare</span><span>Kontrollera alltid åtkomst och förhållanden på plats.</span><span>Foto: @SonOfMorningStar</span></footer>
   </body>

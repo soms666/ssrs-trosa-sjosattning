@@ -7,8 +7,101 @@ const sort = document.querySelector('#sort-select');
 const results = document.querySelector('#location-results');
 const status = document.querySelector('#search-status');
 const commentsConfig = window.COMMENTS_CONFIG || {};
+document.querySelector('#preview-banner').hidden = !location.hostname.includes('auth-preview');
 const commentCounts = {};
-let turnstileScript;
+const authButton = document.querySelector('#auth-button');
+const menuButton = document.querySelector('#menu-button');
+const siteMenu = document.querySelector('#site-menu');
+const manageButton = document.querySelector('#manage-button');
+const loginDialog = document.querySelector('#login-dialog');
+const loginForm = document.querySelector('#login-form');
+let authToken = '';
+let managingPlaces = false;
+let pendingAddPlace = false;
+let capturedPosition = null;
+
+function setAuthToken(token) {
+  authToken = token;
+  if (!token) { managingPlaces = false; document.querySelector('#add-place-form').hidden = true; }
+  try {
+    if (token) localStorage.setItem('ssrs-auth-token', token);
+    else localStorage.removeItem('ssrs-auth-token');
+  } catch { /* The current tab still works when storage is disabled. */ }
+  updateAuthUi();
+}
+
+function updateAuthUi() {
+  authButton.textContent = authToken ? 'Logga ut' : 'Logga in';
+  manageButton.textContent = managingPlaces ? 'Stäng hantering' : 'Hantera platser';
+  document.querySelector('.places-section .section-number').textContent = managingPlaces ? '03 / PLATSER' : '02 / PLATSER';
+  document.querySelectorAll('.auth-only').forEach(element => { element.hidden = !authToken; });
+  document.querySelectorAll('.guest-only').forEach(element => { element.hidden = !!authToken; });
+  document.querySelectorAll('.manage-only').forEach(element => { element.hidden = !authToken || !managingPlaces; });
+  for (const card of places.querySelectorAll('.place-card')) updateCommentCount(card, commentCounts[card.dataset.placeId] || 0);
+}
+
+function closeMenu() {
+  siteMenu.hidden = true;
+  menuButton.setAttribute('aria-expanded', 'false');
+}
+
+menuButton.addEventListener('click', () => {
+  siteMenu.hidden = !siteMenu.hidden;
+  menuButton.setAttribute('aria-expanded', String(!siteMenu.hidden));
+});
+manageButton.addEventListener('click', () => {
+  managingPlaces = !managingPlaces;
+  closeMenu(); updateAuthUi();
+  if (managingPlaces) document.querySelector('.add-place-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+document.addEventListener('click', event => { if (!event.target.closest('.topbar')) closeMenu(); });
+
+function openLogin() {
+  document.querySelector('#login-status').textContent = '';
+  loginDialog.showModal();
+  document.querySelector('#login-password').focus();
+}
+
+function authHeaders() {
+  return { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` };
+}
+
+authButton.addEventListener('click', () => {
+  closeMenu();
+  if (authToken) setAuthToken('');
+  else openLogin();
+});
+document.querySelector('#login-cancel').addEventListener('click', () => loginDialog.close());
+loginDialog.addEventListener('close', () => { pendingAddPlace = false; });
+loginForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = loginForm.querySelector('button[type=submit]');
+  const feedback = document.querySelector('#login-status');
+  button.disabled = true;
+  feedback.textContent = 'Loggar in…';
+  try {
+    const response = await fetch(`${commentsConfig.apiUrl}/auth/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: document.querySelector('#login-password').value })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Inloggningen misslyckades.');
+    setAuthToken(data.token);
+    document.querySelector('#login-password').value = '';
+    const showAddPlace = pendingAddPlace;
+    loginDialog.close();
+    if (showAddPlace) document.querySelector('#add-place-form').hidden = false;
+  } catch (error) { feedback.textContent = error.message || 'Inloggningen misslyckades.'; }
+  finally { button.disabled = false; }
+});
+
+try {
+  const stored = localStorage.getItem('ssrs-auth-token');
+  if (stored) fetch(`${commentsConfig.apiUrl}/auth/session`, { headers: { Authorization: `Bearer ${stored}` } })
+    .then(response => response.json())
+    .then(data => { if (data.authenticated) setAuthToken(stored); else localStorage.removeItem('ssrs-auth-token'); })
+    .catch(() => { /* Keep public reading available if auth is offline. */ });
+} catch { /* Storage is optional. */ }
 
 function updateCommentCount(card, count) {
   const badge = card.querySelector('.comment-badge');
@@ -18,7 +111,7 @@ function updateCommentCount(card, count) {
   badge.hidden = count === 0;
   badge.querySelector('.comment-badge-count').textContent = count;
   badge.setAttribute('aria-label', label);
-  hint.textContent = count ? `${label} att läsa · Skriv en egen` : 'Läs eller skriv en kommentar';
+  hint.textContent = count ? `${label} att läsa · ${authToken ? 'Skriv en egen' : 'Logga in för att skriva'}` : authToken ? 'Läs eller skriv en kommentar' : 'Läs kommentarer · logga in för att skriva';
 }
 
 async function loadCommentCounts() {
@@ -34,22 +127,9 @@ async function loadCommentCounts() {
   } catch { /* The comment form remains available if counts cannot be loaded. */ }
 }
 
-function loadTurnstile() {
-  if (!turnstileScript) turnstileScript = new Promise((resolve, reject) => {
-    if (window.turnstile) return resolve(window.turnstile);
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.async = true;
-    script.onload = () => resolve(window.turnstile);
-    script.onerror = () => reject(new Error('Säkerhetskontrollen kunde inte laddas.'));
-    document.head.append(script);
-  });
-  return turnstileScript;
-}
-
 function addComments(card, ramp) {
-  if (!commentsConfig.apiUrl || !commentsConfig.turnstileSiteKey || !ramp.googleUrl) return;
-  const placeId = new URL(ramp.googleUrl).pathname.split('/').filter(Boolean).at(-1);
+  if (!commentsConfig.apiUrl || (!ramp.id && !ramp.googleUrl)) return;
+  const placeId = ramp.id || new URL(ramp.googleUrl).pathname.split('/').filter(Boolean).at(-1);
   card.dataset.placeId = placeId;
   const badge = document.createElement('button'); badge.type = 'button'; badge.className = 'comment-badge'; badge.title = `Läs kommentarer om ${ramp.name}`;
   const badgeIcon = document.createElement('span'); badgeIcon.className = 'comment-glyph'; badgeIcon.setAttribute('aria-hidden', 'true');
@@ -96,38 +176,37 @@ function addComments(card, ramp) {
         updateCommentCount(card, commentCounts[placeId]);
       }
     } catch { message.textContent = 'Kommentarerna kunde inte hämtas just nu. Stäng och öppna igen för att försöka på nytt.'; delete details.dataset.loaded; return; }
-    const form = document.createElement('form'); form.className = 'comment-form';
+    const guestLogin = document.createElement('button'); guestLogin.type = 'button'; guestLogin.className = 'guest-only guest-login-button'; guestLogin.textContent = 'Logga in för att skriva en kommentar';
+    guestLogin.addEventListener('click', openLogin);
+    const form = document.createElement('form'); form.className = 'comment-form auth-only';
     const heading = document.createElement('h3'); heading.textContent = 'Skriv en kommentar';
     const nameLabel = document.createElement('label'); nameLabel.textContent = 'Ditt namn';
     const name = document.createElement('input'); name.name = 'name'; name.required = true; name.minLength = 2; name.maxLength = 60; name.autocomplete = 'name';
     const commentLabel = document.createElement('label'); commentLabel.textContent = 'Information om platsen';
     const comment = document.createElement('textarea'); comment.name = 'comment'; comment.required = true; comment.minLength = 5; comment.maxLength = 1000; comment.rows = 4;
     nameLabel.append(name); commentLabel.append(comment);
-    const challenge = document.createElement('div'); challenge.className = 'comment-challenge';
     const submit = document.createElement('button'); submit.type = 'submit'; submit.textContent = 'Publicera kommentar';
     const feedback = document.createElement('p'); feedback.className = 'comments-message'; feedback.setAttribute('role', 'status');
-    form.append(heading, nameLabel, commentLabel, challenge, submit, feedback); body.append(form);
-    let widgetId;
-    try { widgetId = (await loadTurnstile()).render(challenge, { sitekey: commentsConfig.turnstileSiteKey }); }
-    catch { feedback.textContent = 'Säkerhetskontrollen kunde inte laddas. Försök igen senare.'; submit.disabled = true; }
+    form.append(heading, nameLabel, commentLabel, submit, feedback); body.append(guestLogin, form);
+    updateAuthUi();
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      const token = window.turnstile?.getResponse(widgetId);
-      if (!token) { feedback.textContent = 'Slutför säkerhetskontrollen först.'; return; }
+      if (!authToken) { openLogin(); return; }
       submit.disabled = true; feedback.textContent = 'Sparar kommentaren…';
       try {
         const response = await fetch(`${commentsConfig.apiUrl}/comments`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ place: placeId, name: name.value.trim(), comment: comment.value.trim(), token })
+          method: 'POST', headers: authHeaders(),
+          body: JSON.stringify({ place: placeId, name: name.value.trim(), comment: comment.value.trim() })
         });
         const data = await response.json();
+        if (response.status === 401) { setAuthToken(''); openLogin(); }
         if (!response.ok) throw new Error(data.error || 'Kommentaren kunde inte sparas.');
         showComment(data.comment); message.textContent = '';
         commentCounts[placeId] = (Number(commentCounts[placeId]) || 0) + 1;
         updateCommentCount(card, commentCounts[placeId]);
         comment.value = ''; feedback.textContent = 'Kommentaren är publicerad.';
       } catch (error) { feedback.textContent = error.message || 'Kommentaren kunde inte sparas.'; }
-      finally { window.turnstile?.reset(widgetId); submit.disabled = false; }
+      finally { submit.disabled = false; }
     });
   });
 }
@@ -156,14 +235,16 @@ function render() {
     const info = document.createElement('div');
     const name = document.createElement('div'); name.className = 'place-name'; name.textContent = ramp.name;
     const meta = document.createElement('div'); meta.className = 'place-meta';
-    meta.textContent = ramp.latitude == null ? 'Kartnål ej verifierad · ingår inte i avståndssortering' : selectedLocation ? `${Math.round(distanceKm(selectedLocation, ramp))} km fågelvägen · ${sort.value === 'distance' && index === 0 ? 'Närmast i listan' : 'Sjösättningsplats'}` : 'Sjösättningsplats';
+    const type = ramp.id?.startsWith('app-') ? `Tillagd via appen · GPS ±${Math.round(ramp.accuracyM)} m` : 'Sjösättningsplats';
+    meta.textContent = ramp.latitude == null ? 'Kartnål ej verifierad · ingår inte i avståndssortering' : selectedLocation ? `${Math.round(distanceKm(selectedLocation, ramp))} km fågelvägen · ${sort.value === 'distance' && index === 0 ? 'Närmast i listan' : type}` : type;
     info.append(name, meta);
     const actions = document.createElement('div'); actions.className = 'place-actions';
-    if (ramp.googleUrl) {
-      const google = document.createElement('a'); google.className = 'map-link google'; google.href = ramp.googleUrl; google.target = '_blank'; google.rel = 'noopener noreferrer'; google.textContent = 'Google Maps';
+    const googleUrl = ramp.mapUrl || ramp.googleUrl || (ramp.id ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ramp.latitude},${ramp.longitude}`)}` : '');
+    if (googleUrl) {
+      const google = document.createElement('a'); google.className = 'map-link google'; google.href = googleUrl; google.target = '_blank'; google.rel = 'noopener noreferrer'; google.textContent = 'Google Maps';
       actions.append(google);
     }
-    if (ramp.googleUrl || ramp.latitude != null) {
+    if (googleUrl || ramp.latitude != null) {
       const apple = document.createElement('a'); apple.className = 'map-link';
       const params = new URLSearchParams(ramp.latitude != null ? { daddr: `${ramp.latitude},${ramp.longitude}`, dirflg: 'd' } : { q: ramp.name });
       apple.href = `https://maps.apple.com/?${params}`; apple.target = '_blank'; apple.rel = 'noopener noreferrer';
@@ -173,10 +254,78 @@ function render() {
     card.append(icon, info);
     if (actions.childElementCount) card.append(actions);
     addComments(card, ramp);
+    if (commentsConfig.apiUrl && ramp.id) addPlaceEditor(card, ramp);
     return card;
   }));
-  document.querySelector('#result-count').textContent = `${visible.length} platser`;
+  document.querySelector('#result-count').textContent = `${visible.length} ${visible.length === 1 ? 'plats' : 'platser'}`;
   document.querySelector('#empty-state').hidden = visible.length > 0;
+}
+
+function addPlaceEditor(card, ramp) {
+  const details = document.createElement('details'); details.className = 'place-editor manage-only'; details.hidden = !authToken || !managingPlaces;
+  const summary = document.createElement('summary'); summary.textContent = 'Ändra eller ta bort plats';
+  const form = document.createElement('form');
+  const label = document.createElement('label'); label.textContent = 'Platsens namn';
+  const name = document.createElement('input'); name.value = ramp.name; name.required = true; name.minLength = 2; name.maxLength = 100;
+  label.append(name);
+  const position = document.createElement('p'); position.textContent = ramp.latitude == null ? 'Ingen verifierad kartnål.' : `Nuvarande kartnål: ${ramp.latitude.toFixed(6)}, ${ramp.longitude.toFixed(6)}`;
+  const gps = document.createElement('button'); gps.type = 'button'; gps.textContent = 'Byt till min GPS-position';
+  let newPosition = null;
+  gps.addEventListener('click', () => {
+    if (!navigator.geolocation) { position.textContent = 'Telefonen kan inte lämna en GPS-position.'; return; }
+    gps.disabled = true; position.textContent = 'Hämtar aktuell position…';
+    navigator.geolocation.getCurrentPosition(result => {
+      const { latitude, longitude, accuracy } = result.coords;
+      if (latitude < 55 || latitude > 70 || longitude < 10 || longitude > 25 || accuracy > 1000) {
+        position.textContent = 'Positionen är utanför Sverige eller för osäker. Försök igen utomhus.';
+      } else {
+        newPosition = { latitude, longitude, accuracy };
+        position.textContent = `Ny position: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} · noggrannhet ±${Math.round(accuracy)} m. Kontrollera att du står på rätt plats.`;
+      }
+      gps.disabled = false;
+    }, error => {
+      position.textContent = error.code === 1 ? 'Tillåt platsåtkomst i telefonen och försök igen.' : 'Positionen kunde inte hämtas. Försök igen utomhus.';
+      gps.disabled = false;
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+  });
+  const save = document.createElement('button'); save.type = 'submit'; save.className = 'primary-button'; save.textContent = 'Spara ändringar';
+  const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'remove-place'; remove.textContent = 'Ta bort plats';
+  const feedback = document.createElement('p'); feedback.setAttribute('role', 'status');
+  const buttons = document.createElement('div'); buttons.className = 'editor-buttons'; buttons.append(save, remove);
+  form.append(label, position, gps, buttons, feedback); details.append(summary, form); card.append(details);
+  async function change(method, body) {
+    const response = await fetch(`${commentsConfig.apiUrl}/places/${encodeURIComponent(ramp.id)}`, {
+      method, headers: method === 'DELETE' ? { Authorization: `Bearer ${authToken}` } : authHeaders(),
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const data = await response.json();
+    if (response.status === 401) { setAuthToken(''); openLogin(); }
+    if (!response.ok) throw new Error(data.error || 'Platsen kunde inte ändras.');
+    return data;
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault(); save.disabled = true; feedback.textContent = 'Sparar ändringar…';
+    try {
+      await change('PATCH', { name: name.value.trim(), ...newPosition });
+      ramp.name = name.value.trim();
+      if (newPosition) {
+        ramp.latitude = newPosition.latitude; ramp.longitude = newPosition.longitude; ramp.accuracyM = newPosition.accuracy;
+        ramp.mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ramp.latitude},${ramp.longitude}`)}`;
+      }
+      render();
+      document.querySelector('#places-status').textContent = `${ramp.name} har uppdaterats.`;
+    } catch (error) { feedback.textContent = error.message || 'Platsen kunde inte ändras.'; save.disabled = false; }
+  });
+  remove.addEventListener('click', async () => {
+    if (!confirm(`Ta bort ${ramp.name} från platslistan? Kommentarerna sparas om platsen senare återkommer.`)) return;
+    remove.disabled = true; feedback.textContent = 'Tar bort platsen…';
+    try {
+      await change('DELETE');
+      ramps = ramps.filter(item => item !== ramp);
+      render();
+      document.querySelector('#places-status').textContent = `${ramp.name} har tagits bort.`;
+    } catch (error) { feedback.textContent = error.message || 'Platsen kunde inte tas bort.'; remove.disabled = false; }
+  });
 }
 
 filter.addEventListener('input', render);
@@ -212,6 +361,80 @@ document.querySelector('#location-form').addEventListener('submit', async event 
   } catch (error) { status.textContent = error.message || 'Ortssökningen misslyckades.'; }
 });
 
-fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then(data => {
-  ramps = data; render(); loadCommentCounts();
+document.querySelector('#add-place-button').addEventListener('click', () => {
+  if (!authToken) { pendingAddPlace = true; openLogin(); return; }
+  const form = document.querySelector('#add-place-form');
+  form.hidden = false;
+  form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.querySelector('#new-place-name').focus();
+});
+
+document.querySelector('#capture-position').addEventListener('click', () => {
+  const positionStatus = document.querySelector('#position-status');
+  capturedPosition = null;
+  document.querySelector('#save-place').disabled = true;
+  if (!navigator.geolocation) { positionStatus.textContent = 'Telefonen kan inte lämna en GPS-position.'; return; }
+  positionStatus.textContent = 'Hämtar aktuell position…';
+  navigator.geolocation.getCurrentPosition(position => {
+    const { latitude, longitude, accuracy } = position.coords;
+    if (latitude < 55 || latitude > 70 || longitude < 10 || longitude > 25 || accuracy > 1000) {
+      positionStatus.textContent = 'Positionen är utanför Sverige eller för osäker. Försök igen utomhus.';
+      return;
+    }
+    capturedPosition = { latitude, longitude, accuracy };
+    positionStatus.textContent = `Position: ${latitude.toFixed(6)}, ${longitude.toFixed(6)} · noggrannhet ±${Math.round(accuracy)} m. Kontrollera att du står på rätt plats.`;
+    document.querySelector('#save-place').disabled = false;
+  }, error => {
+    positionStatus.textContent = error.code === 1 ? 'Tillåt platsåtkomst i telefonen och försök igen.' : 'Positionen kunde inte hämtas. Försök igen utomhus.';
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+});
+
+document.querySelector('#add-place-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!authToken) { openLogin(); return; }
+  if (!capturedPosition) return;
+  const form = event.currentTarget;
+  const save = document.querySelector('#save-place');
+  const feedback = document.querySelector('#add-place-status');
+  save.disabled = true;
+  feedback.textContent = 'Sparar platsen…';
+  try {
+    const response = await fetch(`${commentsConfig.apiUrl}/places`, {
+      method: 'POST', headers: authHeaders(),
+      body: JSON.stringify({ name: document.querySelector('#new-place-name').value.trim(), ...capturedPosition })
+    });
+    const data = await response.json();
+    if (response.status === 401) { setAuthToken(''); openLogin(); }
+    if (!response.ok) throw new Error(data.error || 'Platsen kunde inte sparas.');
+    ramps.push(data.place);
+    filter.value = '';
+    render();
+    form.reset(); form.hidden = true; capturedPosition = null;
+    document.querySelector('#position-status').textContent = 'Positionen har inte hämtats.';
+    feedback.textContent = location.hostname.includes('auth-preview') ? `${data.place.name} är sparad i förhandsversionen.` : `${data.place.name} är sparad och visas nu för alla.`;
+    [...places.querySelectorAll('.place-card')].find(card => card.dataset.placeId === data.place.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (error) { feedback.textContent = error.message || 'Platsen kunde inte sparas.'; }
+  finally { save.disabled = !capturedPosition; }
+});
+
+fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then(async data => {
+  try {
+    const response = await fetch(`${commentsConfig.apiUrl}/places`);
+    if (!response.ok) throw new Error();
+    const added = await response.json();
+    const overrides = new Map((added.overrides || []).map(row => [row.id, row]));
+    ramps = data.map(ramp => ({ ...ramp, id: ramp.googleUrl ? new URL(ramp.googleUrl).pathname.split('/').filter(Boolean).at(-1) : null }))
+      .filter(ramp => !overrides.get(ramp.id)?.deletedAt).map(ramp => {
+      const override = overrides.get(ramp.id);
+      if (!override) return ramp;
+      const changedPosition = override.latitude != null && override.longitude != null;
+      return { ...ramp, name: override.name || ramp.name,
+        latitude: changedPosition ? override.latitude : ramp.latitude,
+        longitude: changedPosition ? override.longitude : ramp.longitude,
+        ...(changedPosition ? { mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${override.latitude},${override.longitude}`)}` } : {}) };
+    });
+    ramps.push(...added.places);
+    render();
+  } catch { document.querySelector('#places-status').textContent = 'Platslistan kunde inte hämtas just nu. Försök igen senare.'; }
+  loadCommentCounts();
 }).catch(() => { places.textContent = 'Platslistan kunde inte laddas.'; });
