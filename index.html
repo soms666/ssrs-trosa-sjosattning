@@ -2,7 +2,7 @@
 <html lang="sv">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://ssrs-trosa-comments.soms666-ssrs-trosa.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; img-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://ssrs-trosa-comments.soms666-ssrs-trosa.workers.dev; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffe500" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,9 +13,9 @@
     <link rel="manifest" href="manifest.webmanifest?v=enok-1" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=shared-login-3" />
+    <link rel="stylesheet" href="styles.css?v=push-1" />
     <script src="comments-config.js?v=shared-login-2" defer></script>
-    <script src="app.js?v=shared-login-3" defer></script>
+    <script src="app.js?v=push-1" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -24,8 +24,10 @@
         <a class="brand-name" href="#top" aria-label="SSRS Trosa, till toppen"><strong>SSRS TROSA</strong><small>SJÖSÄTTNINGSPLATSER</small></a>
       </div>
       <nav id="site-menu" class="site-menu" aria-label="Meny" hidden>
+        <button id="push-button" type="button">Aktivera notiser</button>
         <button id="manage-button" class="auth-only" type="button" hidden>Hantera platser</button>
         <button id="auth-button" type="button">Logga in</button>
+        <p id="push-status" role="status" aria-live="polite"></p>
       </nav>
     </header>
     <p id="preview-banner" class="preview-banner" hidden>Förhandsversion · Platser och kommentarer som sparas här förs inte automatiskt över till den publika sidan.</p>

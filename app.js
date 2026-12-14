@@ -12,6 +12,8 @@ const commentCounts = {};
 const authButton = document.querySelector('#auth-button');
 const menuButton = document.querySelector('#menu-button');
 const siteMenu = document.querySelector('#site-menu');
+const pushButton = document.querySelector('#push-button');
+const pushStatus = document.querySelector('#push-status');
 const manageButton = document.querySelector('#manage-button');
 const loginDialog = document.querySelector('#login-dialog');
 const loginForm = document.querySelector('#login-form');
@@ -55,6 +57,55 @@ manageButton.addEventListener('click', () => {
   if (managingPlaces) document.querySelector('.add-place-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 document.addEventListener('click', event => { if (!event.target.closest('.topbar')) closeMenu(); });
+
+const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+if (!pushSupported) {
+  pushButton.disabled = true;
+  pushStatus.textContent = 'På iPhone: lägg först till appen på hemskärmen. Notiser kräver en kompatibel webbläsare.';
+}
+else navigator.serviceWorker.getRegistration().then(async registration => {
+  if (registration && await registration.pushManager.getSubscription()) pushButton.textContent = 'Stäng av notiser';
+}).catch(() => {});
+
+pushButton.addEventListener('click', async () => {
+  if (!pushSupported) return;
+  const permission = pushButton.textContent === 'Aktivera notiser' && Notification.permission === 'default'
+    ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+  pushButton.disabled = true;
+  pushStatus.textContent = '';
+  try {
+    let registration = await navigator.serviceWorker.getRegistration();
+    let subscription = registration && await registration.pushManager.getSubscription();
+    if (subscription) {
+      const response = await fetch(`${commentsConfig.apiUrl}/push/subscriptions`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: subscription.endpoint })
+      });
+      if (!response.ok) throw new Error('Kunde inte stänga av notiser. Försök igen.');
+      await subscription.unsubscribe();
+      pushButton.textContent = 'Aktivera notiser';
+      pushStatus.textContent = 'Notiser är avstängda på den här enheten.';
+      return;
+    }
+    if (await permission !== 'granted') throw new Error('Tillåt notiser i telefonens inställningar för att slå på dem.');
+    registration ||= await navigator.serviceWorker.register('sw.js');
+    registration = await navigator.serviceWorker.ready;
+    const keyResponse = await fetch(`${commentsConfig.apiUrl}/push/key`);
+    if (!keyResponse.ok) throw new Error('Notiser är inte tillgängliga just nu.');
+    const { publicKey } = await keyResponse.json();
+    const bytes = atob(publicKey.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - publicKey.length % 4) % 4));
+    subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(bytes, char => char.charCodeAt(0)) });
+    const response = await fetch(`${commentsConfig.apiUrl}/push/subscriptions`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(subscription)
+    });
+    if (!response.ok) {
+      await subscription.unsubscribe();
+      throw new Error('Kunde inte spara notiser. Försök igen.');
+    }
+    pushButton.textContent = 'Stäng av notiser';
+    pushStatus.textContent = 'Du får nu notiser om nya kommentarer och platser.';
+  } catch (error) { pushStatus.textContent = error.message || 'Kunde inte ändra notiser.'; }
+  finally { pushButton.disabled = false; }
+});
 
 function openLogin() {
   document.querySelector('#login-status').textContent = '';
