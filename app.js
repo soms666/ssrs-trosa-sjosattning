@@ -105,7 +105,7 @@ pushButton.addEventListener('click', async () => {
       throw new Error('Kunde inte spara notiser. Försök igen.');
     }
     pushButton.textContent = 'Stäng av notiser';
-    pushStatus.textContent = 'Notiser är aktiverade för nya kommentarer och platser. Fokus kan tysta dem.';
+    pushStatus.textContent = 'Notiser är aktiverade för nya kommentarer, platser och verifieringar. Fokus kan tysta dem.';
   } catch (error) { pushStatus.textContent = error.message || 'Kunde inte ändra notiser.'; }
   finally { pushButton.disabled = false; }
 });
