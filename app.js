@@ -212,6 +212,6 @@ document.querySelector('#location-form').addEventListener('submit', async event 
   } catch (error) { status.textContent = error.message || 'Ortssökningen misslyckades.'; }
 });
 
-fetch('ramps.json').then(response => { if (!response.ok) throw new Error(); return response.json(); }).then(data => {
+fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then(data => {
   ramps = data; render(); loadCommentCounts();
 }).catch(() => { places.textContent = 'Platslistan kunde inte laddas.'; });
