@@ -1,7 +1,13 @@
 [
   {
-    "googleUrl": "https://maps.app.goo.gl/ymyDE8gcnmcRkcdi7",
+    "googleUrl": "https://maps.app.goo.gl/8WJmkKtt21fi2uJG8?g_st=ic",
+    "name": "Kyrksjön Stjärnhov via Dammhagens bad",
+    "latitude": 59.0927498,
+    "longitude": 16.9948884
+  },
+  {
     "name": "Båven nära Dagnäsöns Naturreservat Östra Båven",
+    "googleUrl": "https://maps.app.goo.gl/ymyDE8gcnmcRkcdi7",
     "latitude": 59.008285,
     "longitude": 17.095723
   },
@@ -12,8 +18,8 @@
     "longitude": 16.8407371
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/2Zxf4nGXm471YTJR8?g_st=ic",
     "name": "Frösjön Gnesta",
+    "googleUrl": "https://maps.app.goo.gl/2Zxf4nGXm471YTJR8?g_st=ic",
     "latitude": 59.0493865,
     "longitude": 17.3097864
   },
@@ -30,8 +36,8 @@
     "longitude": 17.5708827
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/vjtvyNxmjfD54TCQ8",
     "name": "Hallbosjön Vrena",
+    "googleUrl": "https://maps.app.goo.gl/vjtvyNxmjfD54TCQ8",
     "latitude": 58.8527296,
     "longitude": 16.6957721
   },
@@ -48,26 +54,26 @@
     "longitude": 17.1908921
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/1WXebhuxi3rw25hYA?g_st=ic",
     "name": "Långsjön via Vårdinge",
+    "googleUrl": "https://maps.app.goo.gl/1WXebhuxi3rw25hYA?g_st=ic",
     "latitude": 58.9942202,
     "longitude": 17.4173759
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/4564cRXN4xCCBsDS8?g_st=ic",
     "name": "Marsö Nyköpings skärgård",
+    "googleUrl": "https://maps.app.goo.gl/4564cRXN4xCCBsDS8?g_st=ic",
     "latitude": 58.7292969,
     "longitude": 17.1694522
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/bGXY4jeexvVDDM1P6?g_st=ic",
     "name": "Mälaren via Mariefred",
+    "googleUrl": "https://maps.app.goo.gl/bGXY4jeexvVDDM1P6?g_st=ic",
     "latitude": 59.2593453,
     "longitude": 17.2257991
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/RhZE8FXKyzeGqKNn9?g_st=ic",
     "name": "Mälaren via Stallarholmen",
+    "googleUrl": "https://maps.app.goo.gl/RhZE8FXKyzeGqKNn9?g_st=ic",
     "latitude": 59.3685004,
     "longitude": 17.201399
   },
@@ -78,8 +84,8 @@
     "longitude": 17.0237992
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/N2sxqA8CGuqcGfyL6?g_st=ic",
     "name": "Naten via Stjärnhov",
+    "googleUrl": "https://maps.app.goo.gl/N2sxqA8CGuqcGfyL6?g_st=ic",
     "latitude": 59.0785121,
     "longitude": 17.0104013
   },
@@ -96,20 +102,20 @@
     "longitude": 17.4066457
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/GJZ9TLev2doRGZpb7?g_st=ic",
     "name": "Studsviksbrygga",
+    "googleUrl": "https://maps.app.goo.gl/GJZ9TLev2doRGZpb7?g_st=ic",
     "latitude": 58.757328,
     "longitude": 17.3896425
   },
   {
+    "name": "Båven SV via Sibro Kvarn",
     "googleUrl": "https://maps.app.goo.gl/pc1hN5oJKUqkKfNo7?g_st=ic",
-    "name": "SV Båven via Sibro Kvarn",
     "latitude": 58.9508137,
     "longitude": 16.884665
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/RQzt8B59GsKHjKHu5?g_st=ic",
     "name": "Svärdsklova",
+    "googleUrl": "https://maps.app.goo.gl/RQzt8B59GsKHjKHu5?g_st=ic",
     "latitude": 58.7263902,
     "longitude": 17.2437917
   },
@@ -144,15 +150,33 @@
     "longitude": 17.4572831
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/MtvC7EgGE49gzHdU8?g_st=ic",
     "name": "Kyrksjön Stjärnhov Solbacka",
+    "googleUrl": "https://maps.app.goo.gl/MtvC7EgGE49gzHdU8?g_st=ic",
     "latitude": 59.1067556,
     "longitude": 16.9673458
   },
   {
-    "googleUrl": "https://maps.app.goo.gl/8WJmkKtt21fi2uJG8?g_st=ic",
-    "name": "Kyrksjön Stjärnhov via Dammhagens bad",
-    "latitude": 59.0927498,
-    "longitude": 16.9948884
+    "name": "Långhalsen SO Täckhammar",
+    "googleUrl": "https://maps.app.goo.gl/pScb18Vuot9x2gd16",
+    "latitude": 58.830316,
+    "longitude": 16.92536
+  },
+  {
+    "name": "Långhalsen SV Kisängsfjärden Kisängsbadet",
+    "googleUrl": "https://maps.app.goo.gl/jGYB7WuBSVjqzaMW6",
+    "latitude": 58.824611,
+    "longitude": 16.787781
+  },
+  {
+    "name": "Långhalsen via Vrena",
+    "googleUrl": "https://maps.app.goo.gl/Qy1ZwuAGpoRLZLUHA",
+    "latitude": 58.864538,
+    "longitude": 16.707893
+  },
+  {
+    "name": "Lidsjön S om Båven",
+    "googleUrl": "https://maps.app.goo.gl/uQY1idPeaz2VPDxFA",
+    "latitude": 58.943583,
+    "longitude": 16.889549
   }
 ]
