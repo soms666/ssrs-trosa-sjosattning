@@ -68,7 +68,7 @@ async function openMap(focusEnok = false) {
   closeMenu();
   mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
-    mapPromise ||= import('./map.js?v=weather-2').then(module => module.createPlacesMap(document.querySelector('#places-map'), document.querySelector('#map-status'), document.querySelector('#enok-status'), document.querySelector('#enok-credit'), document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken));
+    mapPromise ||= import('./map.js?v=weather-3').then(module => module.createPlacesMap(document.querySelector('#places-map'), document.querySelector('#map-status'), document.querySelector('#enok-status'), document.querySelector('#enok-credit'), document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken));
     mapController = await mapPromise;
     if (!mapSection.hidden) { mapController.resize(); refreshMap(); await mapController.showEnok(focusEnok); }
   } catch {

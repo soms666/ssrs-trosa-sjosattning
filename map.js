@@ -3,6 +3,10 @@ const ENOK_URL = `https://ais.openwaters.io/v1/vessels/${ENOK_MMSI}`;
 const ICE_LABELS = { 'ice-free': 'Isfritt', 'partial-ice': 'Delvis is', ice: 'Is vid platsen' };
 const decimal = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+export function smhiForecastUrl(place) {
+  return `https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/lon/${place.longitude.toFixed(6)}/lat/${place.latitude.toFixed(6)}/data.json?timeseries=4&parameters=air_temperature,wind_from_direction,wind_speed,wind_speed_of_gust`;
+}
+
 export function forecastForPlace(data, now = Date.now()) {
   const created = Date.parse(data?.createdTime);
   if (!Number.isFinite(created) || created > now + 10 * 60_000 || now - created > 3 * 60 * 60_000) return null;
@@ -47,7 +51,7 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
     const key = `${place.latitude},${place.longitude}`;
     const cached = weatherCache.get(key);
     if (cached && cached.until > Date.now()) return cached.promise;
-    const url = `https://opendata-download-metfcst.smhi.se/api/category/snow1g/version/1/geotype/point/lon/${place.longitude}/lat/${place.latitude}/data.json?timeseries=4&parameters=air_temperature,wind_from_direction,wind_speed,wind_speed_of_gust`;
+    const url = smhiForecastUrl(place);
     const promise = fetch(url, { signal: AbortSignal.timeout(10_000) }).then(response => {
       if (!response.ok) throw new Error('SMHI svarade inte.');
       return response.json();
