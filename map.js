@@ -20,16 +20,16 @@ export function forecastForPlace(data, now = Date.now()) {
   return item ? { time: item.time, createdTime: data.createdTime, ...item.data } : null;
 }
 
-export function currentEnokPosition(data, now = Date.now()) {
+export function latestEnokPosition(data, now = Date.now()) {
   const props = data?.properties;
   const coordinates = data?.geometry?.coordinates;
-  const reportedAt = Date.parse(props?.seen);
-  if (props?.mmsi !== ENOK_MMSI || props?.msg_type !== 'PositionReport' || props?.source !== 'aishub'
+  const reportedAt = Date.parse(props?.times?.[0]);
+  if (data?.id !== ENOK_MMSI || props?.mmsi !== ENOK_MMSI || !data?.attribution?.aishub || data?.geometry?.type !== 'Point'
     || !Array.isArray(coordinates) || coordinates.length !== 2
     || !Number.isFinite(coordinates[0]) || !Number.isFinite(coordinates[1])
     || Math.abs(coordinates[0]) > 180 || Math.abs(coordinates[1]) > 90
-    || !Number.isFinite(reportedAt) || reportedAt > now + 60_000 || now - reportedAt > 30 * 60_000) return null;
-  return { coordinates, reportedAt, speed: props.sog };
+    || !Number.isFinite(reportedAt) || reportedAt > now + 60_000) return null;
+  return { coordinates, reportedAt, speed: props.sog?.[0], stale: now - reportedAt > 30 * 60_000 };
 }
 
 export async function createPlacesMap(container, status, enokStatus, enokCredit, detailCard, apiUrl, getAuthToken) {
@@ -82,29 +82,29 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
     const request = ++enokRequest;
     enokStatus.textContent = 'Hämtar Enoks senaste AIS-position…';
     try {
-      const response = await fetch(ENOK_URL, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+      const from = new Date(Date.now() - 365 * 24 * 60 * 60_000).toISOString();
+      const response = await fetch(`${ENOK_URL}/track?${new URLSearchParams({ interval: '0', limit: '1', from })}`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
       if (!response.ok) throw new Error('AIS-tjänsten svarade inte.');
       const data = await response.json();
       if (request !== enokRequest) return;
       enokMarker?.remove();
       enokMarker = null;
-      const position = currentEnokPosition(data);
-      const reported = data?.properties?.seen ? new Date(data.properties.seen) : null;
-      const time = reported && Number.isFinite(reported.getTime()) ? reported.toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : 'okänd tid';
+      const position = latestEnokPosition(data);
       const checked = new Date().toLocaleTimeString('sv-SE');
       if (!position) {
-        enokStatus.textContent = `Ingen aktuell positionsrapport för Enok. Senaste AIS-meddelande: ${time}. Kontrollerat ${checked}.`;
+        enokStatus.textContent = `Ingen AIS-position för Enok hittades det senaste året. Kontrollerat ${checked}.`;
         return;
       }
+      const time = new Date(position.reportedAt).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
       const pin = document.createElement('button');
-      pin.type = 'button'; pin.className = 'enok-pin'; pin.textContent = 'ENOK'; pin.setAttribute('aria-label', 'Rescue Enoks senaste AIS-position');
+      pin.type = 'button'; pin.className = `enok-pin${position.stale ? ' stale' : ''}`; pin.textContent = 'ENOK'; pin.setAttribute('aria-label', `Rescue Enoks ${position.stale ? 'inaktuella' : 'aktuella'} AIS-position från ${time}`);
       const popup = document.createElement('div'); popup.className = 'map-popup';
       const title = document.createElement('strong'); title.textContent = 'Rescue Enok';
-      const details = document.createElement('span'); details.textContent = `AIS-rapport ${time}${Number.isFinite(position.speed) ? ` · ${position.speed.toFixed(1)} knop` : ''}`;
+      const details = document.createElement('span'); details.textContent = `Senast kända AIS-position ${time}${Number.isFinite(position.speed) ? ` · ${position.speed.toFixed(1)} knop` : ''}${position.stale ? ' · Inaktuell position' : ''}`;
       const link = document.createElement('a'); link.href = 'https://openwaters.io/ais/vessels/265607040-rescue-enok'; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Visa hos Open Waters AIS';
       popup.append(title, details, link);
       enokMarker = new gl.Marker({ element: pin }).setLngLat(position.coordinates).setPopup(new gl.Popup({ offset: 16 }).setDOMContent(popup)).addTo(map);
-      enokStatus.textContent = `Rescue Enok · senaste positionsrapport ${time}. Kontrollerat ${checked}; ny kontroll varje minut medan kartan är öppen.`;
+      enokStatus.textContent = `Rescue Enok · ${position.stale ? 'inaktuell, senast känd position' : 'aktuell position'} ${time}. Kontrollerat ${checked}; ny kontroll varje minut medan kartan är öppen.`;
       const aishub = document.createElement('a'); aishub.href = 'https://www.aishub.net/'; aishub.target = '_blank'; aishub.rel = 'noopener noreferrer'; aishub.textContent = 'AISHub';
       if (!enokCredit.querySelector('a[href="https://www.aishub.net/"]')) enokCredit.querySelector('a').after(' · ', aishub);
       if (focus) map.flyTo({ center: position.coordinates, zoom: Math.max(map.getZoom(), 11) });
