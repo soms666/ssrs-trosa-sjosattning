@@ -71,6 +71,12 @@ h1,h2{font-weight:500;letter-spacing:-.035em}
 .map-pin{width:24px;height:24px;padding:0;border:3px solid #171717;border-radius:50%;background:#ffe500;box-shadow:0 2px 6px #0005;cursor:pointer}
 .map-pin.verified{background:#d9f3dc;border-color:#145322}
 .map-pin:after{content:'';display:block;width:6px;height:6px;margin:auto;border-radius:50%;background:currentColor}
+.enok-pin{width:54px;height:54px;border:3px solid #171717;border-radius:50%;background:#ffe500;color:#171717;font-size:11px;font-weight:900;box-shadow:0 3px 10px #0006;cursor:pointer}
+.ais-panel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:12px 0 16px}
+.ais-panel button{min-height:44px;padding:8px 12px;border:1px solid #171717;background:#ffe500;color:#171717;font-weight:700;cursor:pointer}
+.ais-panel p{margin:0;font-size:13px;line-height:1.45}
+.ais-panel #enok-credit{flex-basis:100%;color:#555}
+.ais-panel a{color:#004f7b}
 .map-popup{display:grid;gap:8px;min-width:170px;color:#171717;font-size:14px}
 .map-popup strong{font-size:15px}
 .map-popup span{color:#145322;font-weight:700}
