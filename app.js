@@ -12,6 +12,8 @@ const commentCounts = {};
 const authButton = document.querySelector('#auth-button');
 const menuButton = document.querySelector('#menu-button');
 const siteMenu = document.querySelector('#site-menu');
+const mapButton = document.querySelector('#map-button');
+const mapSection = document.querySelector('#map-section');
 const pushButton = document.querySelector('#push-button');
 const pushStatus = document.querySelector('#push-status');
 const manageButton = document.querySelector('#manage-button');
@@ -21,6 +23,12 @@ let authToken = '';
 let managingPlaces = false;
 let pendingAddPlace = false;
 let capturedPosition = null;
+let mapController;
+let mapPromise;
+
+function refreshMap() {
+  if (mapController && !mapSection.hidden) mapController.update(ramps);
+}
 
 function setAuthToken(token) {
   authToken = token;
@@ -50,6 +58,23 @@ function closeMenu() {
 menuButton.addEventListener('click', () => {
   siteMenu.hidden = !siteMenu.hidden;
   menuButton.setAttribute('aria-expanded', String(!siteMenu.hidden));
+});
+mapButton.addEventListener('click', async () => {
+  const opening = mapSection.hidden;
+  mapSection.hidden = !opening;
+  mapButton.textContent = opening ? 'Dölj karta' : 'Visa karta';
+  mapButton.setAttribute('aria-expanded', String(opening));
+  closeMenu();
+  if (!opening) return;
+  mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    mapPromise ||= import('./map.js?v=map-1').then(module => module.createPlacesMap(document.querySelector('#places-map'), document.querySelector('#map-status')));
+    mapController = await mapPromise;
+    if (!mapSection.hidden) { mapController.resize(); refreshMap(); }
+  } catch {
+    mapPromise = null;
+    document.querySelector('#map-status').textContent = 'Kartan kunde inte laddas. Stäng och öppna den igen.';
+  }
 });
 manageButton.addEventListener('click', () => {
   managingPlaces = !managingPlaces;
@@ -375,6 +400,7 @@ function addPlaceEditor(card, ramp) {
         ramp.mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ramp.latitude},${ramp.longitude}`)}`;
       }
       render();
+      refreshMap();
       document.querySelector('#places-status').textContent = `${ramp.name} har uppdaterats.`;
     } catch (error) { feedback.textContent = error.message || 'Platsen kunde inte ändras.'; save.disabled = false; }
   });
@@ -385,6 +411,7 @@ function addPlaceEditor(card, ramp) {
       await change('DELETE');
       ramps = ramps.filter(item => item !== ramp);
       render();
+      refreshMap();
       document.querySelector('#places-status').textContent = `${ramp.name} har tagits bort.`;
     } catch (error) { feedback.textContent = error.message || 'Platsen kunde inte tas bort.'; remove.disabled = false; }
   });
@@ -471,6 +498,7 @@ document.querySelector('#add-place-form').addEventListener('submit', async event
     ramps.push(data.place);
     filter.value = '';
     render();
+    refreshMap();
     form.reset(); form.hidden = true; capturedPosition = null;
     document.querySelector('#position-status').textContent = 'Positionen har inte hämtats.';
     feedback.textContent = location.hostname.includes('auth-preview') ? `${data.place.name} är sparad i förhandsversionen.` : `${data.place.name} är sparad och visas nu för alla.`;
@@ -497,6 +525,7 @@ fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`).then(response => { if (!
     });
     ramps.push(...added.places);
     render();
+    refreshMap();
   } catch { document.querySelector('#places-status').textContent = 'Platslistan kunde inte hämtas just nu. Försök igen senare.'; }
   loadCommentCounts();
 }).catch(() => { places.textContent = 'Platslistan kunde inte laddas.'; });
