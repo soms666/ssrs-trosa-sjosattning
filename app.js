@@ -13,7 +13,6 @@ const authButton = document.querySelector('#auth-button');
 const menuButton = document.querySelector('#menu-button');
 const siteMenu = document.querySelector('#site-menu');
 const mapButton = document.querySelector('#map-button');
-const enokButton = document.querySelector('#enok-button');
 const mapSection = document.querySelector('#map-section');
 const pushButton = document.querySelector('#push-button');
 const pushStatus = document.querySelector('#push-status');
@@ -61,16 +60,16 @@ menuButton.addEventListener('click', () => {
   siteMenu.hidden = !siteMenu.hidden;
   menuButton.setAttribute('aria-expanded', String(!siteMenu.hidden));
 });
-async function openMap(focusEnok = false) {
+async function openMap() {
   mapSection.hidden = false;
   mapButton.textContent = 'Dölj karta';
   mapButton.setAttribute('aria-expanded', 'true');
   closeMenu();
   mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
-    mapPromise ||= import('./map.js?v=weather-3').then(module => module.createPlacesMap(document.querySelector('#places-map'), document.querySelector('#map-status'), document.querySelector('#enok-status'), document.querySelector('#enok-credit'), document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken));
+    mapPromise ||= import('./map.js?v=ais-3').then(module => module.createPlacesMap(document.querySelector('#places-map'), document.querySelector('#map-status'), document.querySelector('#enok-status'), document.querySelector('#enok-credit'), document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken));
     mapController = await mapPromise;
-    if (!mapSection.hidden) { mapController.resize(); refreshMap(); await mapController.showEnok(focusEnok); }
+    if (!mapSection.hidden) { mapController.resize(); refreshMap(); await mapController.showEnok(); }
   } catch {
     mapPromise = null;
     document.querySelector('#map-status').textContent = 'Kartan kunde inte laddas. Stäng och öppna den igen.';
@@ -83,7 +82,6 @@ mapButton.addEventListener('click', () => {
   mapButton.setAttribute('aria-expanded', 'false');
   closeMenu();
 });
-enokButton.addEventListener('click', () => openMap(true));
 document.querySelector('#enok-refresh').addEventListener('click', () => mapController?.showEnok(true));
 manageButton.addEventListener('click', () => {
   managingPlaces = !managingPlaces;

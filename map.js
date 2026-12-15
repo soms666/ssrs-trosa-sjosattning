@@ -91,8 +91,9 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
       const position = currentEnokPosition(data);
       const reported = data?.properties?.seen ? new Date(data.properties.seen) : null;
       const time = reported && Number.isFinite(reported.getTime()) ? reported.toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : 'okänd tid';
+      const checked = new Date().toLocaleTimeString('sv-SE');
       if (!position) {
-        enokStatus.textContent = `Ingen aktuell positionsrapport för Enok. Senaste AIS-meddelande: ${time}.`;
+        enokStatus.textContent = `Ingen aktuell positionsrapport för Enok. Senaste AIS-meddelande: ${time}. Kontrollerat ${checked}.`;
         return;
       }
       const pin = document.createElement('button');
@@ -103,7 +104,7 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
       const link = document.createElement('a'); link.href = 'https://openwaters.io/ais/vessels/265607040-rescue-enok'; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Visa hos Open Waters AIS';
       popup.append(title, details, link);
       enokMarker = new gl.Marker({ element: pin }).setLngLat(position.coordinates).setPopup(new gl.Popup({ offset: 16 }).setDOMContent(popup)).addTo(map);
-      enokStatus.textContent = `Rescue Enok · senaste positionsrapport ${time}. Uppdateras varje minut medan kartan är öppen.`;
+      enokStatus.textContent = `Rescue Enok · senaste positionsrapport ${time}. Kontrollerat ${checked}; ny kontroll varje minut medan kartan är öppen.`;
       const aishub = document.createElement('a'); aishub.href = 'https://www.aishub.net/'; aishub.target = '_blank'; aishub.rel = 'noopener noreferrer'; aishub.textContent = 'AISHub';
       if (!enokCredit.querySelector('a[href="https://www.aishub.net/"]')) enokCredit.querySelector('a').after(' · ', aishub);
       if (focus) map.flyTo({ center: position.coordinates, zoom: Math.max(map.getZoom(), 11) });
@@ -117,6 +118,9 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
   setInterval(() => {
     if (!container.closest('section').hidden && !document.hidden) showEnok();
   }, 60_000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !container.closest('section').hidden) showEnok();
+  });
 
   function update(places) {
     markers.forEach(marker => marker.remove());
