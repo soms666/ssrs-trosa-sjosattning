@@ -2,7 +2,7 @@
 <html lang="sv">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://geocoding-api.open-meteo.com https://ssrs-trosa-comments.soms666-ssrs-trosa.workers.dev https://tiles.openfreemap.org https://ais.openwaters.io; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://geocoding-api.open-meteo.com https://opendata-download-metfcst.smhi.se https://ssrs-trosa-comments.soms666-ssrs-trosa.workers.dev https://tiles.openfreemap.org https://ais.openwaters.io; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffe500" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,10 +13,10 @@
     <link rel="manifest" href="manifest.webmanifest?v=enok-1" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=ais-1" />
+    <link rel="stylesheet" href="styles.css?v=weather-2" />
     <link rel="stylesheet" href="assets/maplibre/maplibre-gl.css" />
     <script src="comments-config.js?v=shared-login-2" defer></script>
-    <script src="app.js?v=ais-1" defer></script>
+    <script src="app.js?v=weather-2" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -54,6 +54,7 @@
         <p id="map-status" role="status" aria-live="polite"></p>
         <div class="ais-panel"><button id="enok-refresh" type="button">Uppdatera Enoks position</button><p id="enok-status" role="status" aria-live="polite"></p><p id="enok-credit">AIS-data: <a href="https://openwaters.io/ais/" target="_blank" rel="noopener noreferrer">Open Waters AIS</a>. Positionen kan vara fördröjd eller saknas och ska inte användas för navigering eller beslut vid larm.</p></div>
         <div id="places-map" class="places-map" aria-label="Karta över sjösättningsplatser"></div>
+        <div id="map-place-details" class="map-place-details" tabindex="-1" hidden></div>
       </section>
 
       <section class="add-place-section manage-only" aria-labelledby="add-place-title" hidden>
