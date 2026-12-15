@@ -13,10 +13,10 @@
     <link rel="manifest" href="manifest.webmanifest?v=enok-1" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=map-1" />
+    <link rel="stylesheet" href="styles.css?v=link-1" />
     <link rel="stylesheet" href="assets/maplibre/maplibre-gl.css" />
     <script src="comments-config.js?v=shared-login-2" defer></script>
-    <script src="app.js?v=map-1" defer></script>
+    <script src="app.js?v=link-1" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -55,11 +55,16 @@
       </section>
 
       <section class="add-place-section manage-only" aria-labelledby="add-place-title" hidden>
-        <div class="section-heading"><span class="section-number">02 / BIDRA</span><h2 id="add-place-title">Saknas en plats?</h2><p>Om du står vid en sjösättningsplats kan du lägga till den med telefonens aktuella GPS-position. Kontrollera positionen innan du sparar.</p></div>
-        <button id="add-place-button" class="primary-button" type="button">Lägg till plats här</button>
+        <div class="section-heading"><span class="section-number">02 / BIDRA</span><h2 id="add-place-title">Saknas en plats?</h2><p>Lägg till den med en delningslänk från Google Maps eller Apple Kartor, eller använd telefonens GPS-position. Kontrollera kartnålen innan du sparar.</p></div>
+        <button id="add-place-button" class="primary-button" type="button">Lägg till plats</button>
         <form id="add-place-form" class="add-place-form" hidden>
           <label for="new-place-name">Platsens namn</label>
           <input id="new-place-name" name="name" minlength="2" maxlength="100" required placeholder="Till exempel Långsjön via badplatsen" />
+          <label for="map-link-input">Delningslänk från Google Maps eller Apple Kartor</label>
+          <input id="map-link-input" type="url" inputmode="url" autocomplete="off" placeholder="https://maps.apple/p/... eller https://maps.app.goo.gl/..." />
+          <button id="resolve-map-link" type="button">Hämta kartnålen från länken</button>
+          <p id="map-link-status" role="status" aria-live="polite"></p>
+          <p>Eller använd telefonens position:</p>
           <button id="capture-position" type="button">Hämta min position</button>
           <p id="position-status" role="status" aria-live="polite">Positionen har inte hämtats.</p>
           <button id="save-place" class="primary-button" type="submit" disabled>Spara platsen</button>
