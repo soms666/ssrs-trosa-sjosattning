@@ -1,4 +1,4 @@
-import { daylight, infoFields, parseCoordinates } from './places.js?v=enok-7';
+import { daylight, distanceKm, infoFields, parseCoordinates } from './places.js?v=enok-8';
 
 const theme = document.querySelector('#theme');
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -38,6 +38,9 @@ const mapSection = document.querySelector('#map-section');
 const pushButton = document.querySelector('#push-button');
 const pushStatus = document.querySelector('#push-status');
 const manageButton = document.querySelector('#manage-button');
+const trackButton = document.querySelector('#track-button');
+const trackDialog = document.querySelector('#track-dialog');
+let pendingTrack = false;
 const loginDialog = document.querySelector('#login-dialog');
 const loginForm = document.querySelector('#login-form');
 let authToken = '';
@@ -97,7 +100,7 @@ async function showView(showMap, scroll = true) {
   }
   if (!showMap) { mapController?.closeDetails(); return; }
   try {
-    mapPromise ||= import('./map.js?v=enok-6').then(module => module.createPlacesMap(
+    mapPromise ||= import('./map.js?v=enok-8').then(module => module.createPlacesMap(
       document.querySelector('#places-map'), document.querySelector('#map-status'),
       document.querySelector('#enok-status'), document.querySelector('#enok-credit'),
       document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken, mapLinks, placeTools
@@ -113,6 +116,38 @@ document.querySelector('#map-button').addEventListener('click', () => showView(t
 listView.addEventListener('click', () => showView(false));
 mapView.addEventListener('click', () => showView(true));
 document.querySelector('#enok-refresh').addEventListener('click', () => mapController?.showEnok(true));
+trackButton.addEventListener('click', openTrack);
+document.querySelector('#track-close').addEventListener('click', () => trackDialog.close());
+async function openTrack() {
+  closeMenu();
+  menuButton.focus({ preventScroll: true });
+  if (!authToken) { pendingTrack = true; openLogin(); return; }
+  const session = new AbortController();
+  trackDialog.addEventListener('close', () => session.abort(), { once: true });
+  trackDialog.showModal();
+  const message = document.querySelector('#track-status');
+  message.textContent = 'Hämtar Enoks spår…';
+  async function checkSession() {
+    const response = await fetch(`${commentsConfig.apiUrl}/auth/session`, {
+      headers: { Authorization: `Bearer ${authToken}` }, signal: AbortSignal.any([session.signal, AbortSignal.timeout(10000)])
+    });
+    if (!response.ok) throw new Error('Kan inte kontrollera inloggningen.');
+    const data = await response.json();
+    if (session.signal.aborted) return false;
+    if (data.authenticated) return true;
+    trackDialog.close();
+    setAuthToken('');
+    pendingTrack = true;
+    openLogin();
+    return false;
+  }
+  try {
+    const module = await import('./enok-view.js?v=enok-8');
+    if (await checkSession()) await module.openTracker(trackDialog, session.signal, checkSession);
+  } catch {
+    if (!session.signal.aborted) message.textContent = 'Spårningen kunde inte öppnas. Kontrollera anslutningen och försök igen.';
+  }
+}
 manageButton.addEventListener('click', () => {
   managingPlaces = !managingPlaces;
   closeMenu(); updateAuthUi();
@@ -191,7 +226,7 @@ authButton.addEventListener('click', () => {
   else openLogin();
 });
 document.querySelector('#login-cancel').addEventListener('click', () => loginDialog.close());
-loginDialog.addEventListener('close', () => { pendingAddPlace = false; });
+loginDialog.addEventListener('close', () => { pendingAddPlace = false; pendingTrack = false; });
 loginForm.addEventListener('submit', async event => {
   event.preventDefault();
   const button = loginForm.querySelector('button[type=submit]');
@@ -209,6 +244,7 @@ loginForm.addEventListener('submit', async event => {
     document.querySelector('#login-password').value = '';
     const showAddPlace = pendingAddPlace;
     loginDialog.close();
+    if (pendingTrack) openTrack();
     if (showAddPlace) document.querySelector('#add-place-form').hidden = false;
   } catch (error) { feedback.textContent = error.message || 'Inloggningen misslyckades.'; }
   finally { button.disabled = false; }
@@ -323,14 +359,6 @@ function addComments(card, ramp) {
     });
   });
 }
-
-const distanceKm = (a, b) => {
-  const radians = value => value * Math.PI / 180;
-  const dLat = radians(b.latitude - a.latitude);
-  const dLon = radians(b.longitude - a.longitude);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.latitude)) * Math.cos(radians(b.latitude)) * Math.sin(dLon / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-};
 
 function mapLinks(ramp) {
   const actions = document.createElement('div'); actions.className = 'place-actions';
@@ -902,7 +930,7 @@ function updateOfflineUi() {
   tag.hidden = !limited;
   tag.textContent = navigator.onLine ? 'Nätfel' : 'Offline';
   if (stamp) tag.append('\n', stamp);
-  for (const button of [mapView, document.querySelector('#map-button'), manageButton]) button.disabled = limited;
+  for (const button of [mapView, document.querySelector('#map-button'), manageButton, trackButton]) button.disabled = limited;
   infoForm.querySelector('[type=submit]').disabled = limited;
   authButton.disabled = limited && !authToken;
   if (limited && !mapSection.hidden) showView(false, false);

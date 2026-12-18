@@ -13,10 +13,10 @@
     <link rel="manifest" href="manifest.webmanifest?v=enok-2" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=enok-7" />
+    <link rel="stylesheet" href="styles.css?v=enok-8" />
     <link rel="stylesheet" href="assets/maplibre/maplibre-gl.css" />
     <script src="comments-config.js?v=shared-login-2" defer></script>
-    <script type="module" src="app.js?v=enok-7"></script>
+    <script type="module" src="app.js?v=enok-8"></script>
   </head>
   <body id="top">
     <header class="topbar">
@@ -34,6 +34,7 @@
         <label class="theme-setting">Tema
           <select id="theme"><option value="auto">Automatiskt</option><option value="light">Ljust</option><option value="dark">Mörkt</option></select>
         </label>
+        <button id="track-button" type="button" aria-haspopup="dialog">Följ Enok · AIS</button>
         <button id="push-button" type="button">Aktivera notiser</button>
         <button id="manage-button" class="auth-only" type="button" hidden>Hantera platser</button>
         <button id="auth-button" type="button">Logga in</button>
@@ -123,6 +124,81 @@
         </section>
       </section>
     </main>
+
+    <dialog id="track-dialog" aria-labelledby="track-title">
+      <header class="detail-heading">
+        <h2 id="track-title">Rescue Enok</h2>
+        <strong id="track-state">AIS</strong>
+        <button id="track-close" class="map-detail-close" aria-label="Stäng Enoks spår" autofocus>×</button>
+      </header>
+      <div class="track-layout">
+        <div class="track-plot">
+          <div id="track-map" aria-label="AIS-spår för Rescue Enok"></div>
+          <div class="track-actions">
+            <button id="track-follow" aria-pressed="false">Följ Enok</button>
+            <button id="track-fit">Visa hela spåret</button>
+          </div>
+          <p id="track-map-error" role="status"></p>
+        </div>
+        <section class="track-panel" aria-label="Spår och uppspelning">
+          <div class="track-row">
+            <select id="track-range" aria-label="Visa spår">
+              <option value="auto">Sedan avgång</option>
+              <option value="30">Senaste 30 min</option>
+              <option value="60">Senaste timmen</option>
+              <option value="360">Senaste 6 timmarna</option>
+              <option value="1440">Senaste dygnet</option>
+              <option value="custom">Välj datum och tid</option>
+              <optgroup id="track-trips" label="Turer senaste 7 dygnen"></optgroup>
+            </select>
+            <button id="track-refresh" aria-label="Uppdatera AIS">↻</button>
+          </div>
+          <form id="track-dates" hidden>
+            <label>Från<input type="datetime-local" name="from" required></label>
+            <label>Till<input type="datetime-local" name="to" required></label>
+            <button class="primary-button">Visa spår</button>
+          </form>
+          <p id="track-status" role="status"></p>
+          <p id="track-summary"></p>
+          <div id="track-data" hidden>
+            <div class="track-metrics">
+              <div>Fart <b id="track-speed"></b></div>
+              <div>Kurs <b id="track-course"></b></div>
+              <div>Spårsträcka <b id="track-distance"></b></div>
+            </div>
+            <p id="track-time"></p>
+            <div id="track-replay">
+              <canvas id="track-chart" width="720" height="96" aria-label="Rapporterad fart i knop över tid"></canvas>
+              <input id="track-seek" type="range" min="0" aria-label="Tidpunkt i spåret">
+              <div class="track-row">
+                <button class="primary-button" id="track-play">Spela upp</button>
+                <select id="track-rate" aria-label="Uppspelningsfart">
+                  <option value="1">1×</option><option value="5">5×</option>
+                  <option value="10">10×</option><option value="50" selected>50×</option>
+                </select>
+                <button id="track-now">Till nu</button>
+              </div>
+              <p id="track-stats"></p>
+            </div>
+          </div>
+          <button id="track-last" hidden>Visa senaste turen</button>
+          <p id="track-check"></p>
+          <details id="track-homes">
+            <summary>Hemmaplatser</summary>
+            <p id="track-home-hint"></p>
+            <div id="track-saved"></div>
+            <form id="track-home-form">
+              <label>Namn på hemmaplats<input name="label" placeholder="T.ex. Vinterplats" required maxlength="40"></label>
+              <button class="primary-button">Spara visad position</button>
+            </form>
+            <p id="track-home-status" role="status"></p>
+            <p>Hemmaplatser sparas bara på den här enheten. Utan sparade platser söker appen efter minst 12 timmar inom 100 meter.</p>
+          </details>
+          <p class="track-warning">AIS kan vara fördröjt eller saknas. Använd inte för navigering eller beslut vid larm.</p>
+          <p>Data från <a href="https://openwaters.io/ais/" target="_blank" rel="noopener noreferrer">Open Waters AIS</a> · <a href="https://www.aishub.net/" target="_blank" rel="noopener noreferrer">AISHub contributors</a> · <a href="https://aisstream.io/" target="_blank" rel="noopener noreferrer">aisstream.io</a></p>
+        </section>
+      </div>
+    </dialog>
 
     <dialog id="info-dialog" class="login-dialog" aria-labelledby="info-title">
       <div class="detail-heading">

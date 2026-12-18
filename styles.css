@@ -328,3 +328,57 @@ body:has(#info-dialog[open]){overflow:hidden}
 [data-theme=dark] .place-editor button.remove-place{border-color:#ff9187;color:#ffaca6}
 [data-theme=dark] :is(.site-menu button:hover,.location-results button:hover,.comments summary:hover,#menu-button:hover,#menu-button[aria-expanded=true],#locate:hover,#filter-toggle[aria-expanded=true]){background:#384655}
 [data-theme=dark] :is(:focus-visible,.place-card.shared){outline-color:#80cfff}
+
+/* Enok AIS */
+#track-button:before{content:"";display:inline-block;width:11px;height:11px;margin-right:10px;border:2px solid currentColor;border-radius:50%;background:#ffe500}
+body:has(#track-dialog[open]){overflow:hidden}
+#track-dialog{width:min(1160px,96vw);max-width:100%;max-height:94dvh;padding:0;border:0;border-radius:14px;background:var(--surface,white);color:var(--ink,#171717);overscroll-behavior:contain}
+#track-dialog::backdrop{background:#0e1926b0}
+#track-dialog header{position:sticky;z-index:5;top:0;padding:10px 18px;background:inherit;border-top:4px solid #ffe500;border-bottom:1px solid var(--edge,#d5d9d9)}
+#track-title{margin:0;font-size:23px;font-weight:bold}
+#track-state{font-size:13px;border-radius:6px;padding:6px 9px;background:var(--edge,#e9edef);margin-right:auto}
+#track-state.out,#track-follow[aria-pressed=true]{color:#171717;background:#ffe500}
+.track-layout{display:grid;grid-template-columns:minmax(0,1fr) 370px}
+.track-plot{position:relative;min-height:450px;background:var(--base,#e9eef2);isolation:isolate}
+#track-map{position:absolute;inset:0}
+.track-actions{display:flex;position:absolute;bottom:32px;left:50%;transform:translateX(-50%);gap:6px;white-space:nowrap}
+.track-panel{padding:18px;max-height:calc(94dvh - 70px);overflow:auto;font-size:14px;min-width:0}
+.track-panel p,#track-map-error{font-size:13px;line-height:1.45;margin:10px 0;color:var(--muted,#454f56);overflow-wrap:anywhere}
+.track-panel p:empty,#track-map-error:empty{display:none}
+#track-map-error{position:absolute;left:15px;top:10px;background:var(--surface,#fff);padding:8px}
+.track-panel #track-summary{color:inherit;font-weight:bold;font-size:15px}
+.track-row{display:flex;gap:7px;align-items:center}
+.track-row>:first-child{flex:1;min-width:0}
+.track-actions button,.track-panel :is(button,input,select){min-height:44px;padding:6px 10px;border:1px solid var(--edge,#bdc6cc);border-radius:7px;background:var(--surface,white);font-weight:bold;font-size:14px;color:inherit}
+.track-actions button{box-shadow:0 2px 6px #0003}
+.track-panel button.primary-button{background:#ffe500;color:#171717;border-color:#ffe500}
+.track-panel button:disabled,.track-actions button:disabled{opacity:.55}
+.track-panel #track-refresh{width:44px;font-size:22px}
+.track-panel form{display:grid;gap:9px;margin:12px 0}
+.track-panel label{display:grid;gap:5px;font-weight:bold}
+.track-panel input{width:100%;font-size:16px;font-weight:400}
+.track-metrics{display:flex;justify-content:space-between;gap:8px;padding:13px;border-radius:9px;background:var(--base,#f1f4f6);font-size:12px;color:var(--muted,#454f56)}
+.track-metrics b{display:block;color:var(--ink,#171717);font-size:18px;letter-spacing:-.03em;padding-top:4px}
+#track-chart{width:100%;height:48px;display:block;cursor:crosshair;background:var(--base,#f1f4f6);border-radius:6px}
+#track-seek{accent-color:#0087ad;cursor:pointer;margin:0;padding:0}
+#track-last{width:100%;font-weight:bold}
+#track-homes{border-block:1px solid var(--edge,#d5d9d9);margin-top:14px}
+#track-homes summary{padding:14px 0;font-weight:bold;cursor:pointer}
+#track-saved .track-row{margin-bottom:8px;overflow-wrap:anywhere}
+.track-warning{border-left:3px solid #ffe500;padding-left:9px}
+.track-marker{width:26px;height:26px;border-radius:50%;border:3px solid #171717;box-shadow:0 1px 5px #0006;background:#ffe500;pointer-events:none}
+.track-marker.directed:after{content:'';position:absolute;inset:2px;background:#171717;clip-path:polygon(50% 0,95% 100%,50% 75%,5% 100%)}
+.track-marker.history{background:#67d3fc}
+.track-marker.stale{background:#eee;border-color:#555;border-style:dashed}
+@media(max-width:800px){
+ #track-dialog{width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+ #track-dialog header{padding:6px 12px}
+ #track-title{font-size:20px}
+ .track-layout{display:block}
+ .track-plot{height:clamp(265px,40dvh,460px);min-height:0}
+ .track-panel{padding:14px 16px max(16px,env(safe-area-inset-bottom));max-height:none;overflow:visible}
+ .track-metrics b{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #track-dialog[open]{animation:rise .2s ease-out}
+}

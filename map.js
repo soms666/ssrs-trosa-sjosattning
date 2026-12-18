@@ -1,5 +1,5 @@
-const ENOK_MMSI = 265607040;
-const ENOK_URL = `https://ais.openwaters.io/v1/vessels/${ENOK_MMSI}`;
+export const ENOK_MMSI = 265607040;
+export const ENOK_URL = `https://ais.openwaters.io/v1/vessels/${ENOK_MMSI}`;
 const ICE_LABELS = { 'ice-free': 'Isfritt', 'partial-ice': 'Delvis is', ice: 'Is vid platsen' };
 const decimal = new Intl.NumberFormat('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
@@ -52,7 +52,7 @@ export function reportAge(reportedAt, now = Date.now()) {
   return `för ${Math.floor(minutes / 1440)} dygn sedan`;
 }
 
-export async function createPlacesMap(container, status, enokStatus, enokCredit, detailCard, apiUrl, getAuthToken, mapLinks, placeTools) {
+export async function createBaseMap(container) {
   const gl = await import('./assets/maplibre/maplibre-gl.mjs');
   gl.setWorkerUrl(new URL('./assets/maplibre/maplibre-gl-worker.mjs', import.meta.url).href);
   const map = new gl.Map({
@@ -63,6 +63,11 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
     zoom: 8
   });
   map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right');
+  return { gl, map };
+}
+
+export async function createPlacesMap(container, status, enokStatus, enokCredit, detailCard, apiUrl, getAuthToken, mapLinks, placeTools) {
+  const { gl, map } = await createBaseMap(container);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const refresh = document.querySelector('#enok-refresh');
   const markers = [];
