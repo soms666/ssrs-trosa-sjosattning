@@ -1,7 +1,7 @@
 const prefix = 'ssrs-enok-' + self.registration.scope + '-';
-const version = prefix + '6';
+const version = prefix + '7';
 const shell = [
-  './', 'app.js?v=enok-6', 'places.js?v=enok-6', 'styles.css?v=enok-6',
+  './', 'app.js?v=enok-7', 'places.js?v=enok-7', 'styles.css?v=enok-7',
   'comments-config.js?v=shared-login-2', 'manifest.webmanifest?v=enok-2',
   'assets/maplibre/maplibre-gl.css', 'assets/ssrs-svavare.jpeg',
   'assets/arrow-up-right.svg', 'assets/comment.svg', 'assets/share.svg', 'assets/sun.svg', 'assets/icon-32.png',

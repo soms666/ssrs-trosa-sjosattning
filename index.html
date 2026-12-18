@@ -13,10 +13,10 @@
     <link rel="manifest" href="manifest.webmanifest?v=enok-2" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=enok-6" />
+    <link rel="stylesheet" href="styles.css?v=enok-7" />
     <link rel="stylesheet" href="assets/maplibre/maplibre-gl.css" />
     <script src="comments-config.js?v=shared-login-2" defer></script>
-    <script type="module" src="app.js?v=enok-6"></script>
+    <script type="module" src="app.js?v=enok-7"></script>
   </head>
   <body id="top">
     <header class="topbar">
@@ -123,6 +123,33 @@
         </section>
       </section>
     </main>
+
+    <dialog id="info-dialog" class="login-dialog" aria-labelledby="info-title">
+      <div class="detail-heading">
+        <div><span class="section-number">PLATSINFO</span><h2 id="info-title"></h2></div>
+        <button type="button" class="map-detail-close" aria-label="Stäng platsinfo" autofocus>×</button>
+      </div>
+      <div id="info-summary">
+        <dl></dl>
+        <p id="info-note"></p>
+        <p id="info-updated"></p>
+        <button type="button" class="primary-button auth-only" hidden>Redigera platsinfo</button>
+        <button type="button" class="guest-login-button guest-only">Logga in för att redigera</button>
+      </div>
+      <form id="info-form" hidden>
+        <p>Fyll i det du vet. Skriv om tillfälliga hinder i kommentarerna.</p>
+        <div id="info-fields"></div>
+        <label>Beskrivning (valfri)<textarea name="note" rows="3" maxlength="300"></textarea></label>
+        <label>Ditt namn (valfritt)<input name="author" maxlength="60" autocomplete="name" /></label>
+        <p>Uppgifterna och namnet visas för alla. Skriv inga koder eller andra känsliga uppgifter.</p>
+        <div class="login-actions">
+          <button type="button">Avbryt</button>
+          <button type="submit" class="primary-button">Spara platsinfo</button>
+        </div>
+      </form>
+      <p class="info-offline">Du kan läsa sparad platsinfo offline. Ändringar kräver nät.</p>
+      <p id="info-status" role="status"></p>
+    </dialog>
 
     <dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">
       <form id="login-form">

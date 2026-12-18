@@ -1,3 +1,17 @@
+// Shared by the editor and Worker. Missing keys mean "Okänt".
+const trailer = { yes: 'Ja', limited: 'Begränsad', no: 'Nej' };
+const yesNo = { yes: 'Ja', no: 'Nej' };
+export const infoFields = {
+  turning: ['Vändplats med släp', trailer],
+  parking: ['Parkering med släp', trailer],
+  gate: ['Vägbom', yesNo],
+  surface: ['Underlag vid sjösättning', { concrete: 'Betong', gravel: 'Grus', sand: 'Sand', grass: 'Gräs', rock: 'Berg', other: 'Annat' }],
+  slope: ['Lutning', { flat: 'Flack', moderate: 'Måttlig', steep: 'Brant' }],
+  access: ['Infart', { wide: 'Bred', normal: 'Normal', narrow: 'Smal' }],
+  fourWheelDrive: ['Fyrhjulsdrift behövs', { ...yesNo, weather: 'Vid dåligt väglag' }],
+  lighting: ['Belysning', yesNo]
+};
+
 // WGS84, north then east. A comma can be either a decimal or a separator.
 export function parseCoordinates(text) {
   const input = text.trim().replace(/(\d['′°]?)\s*N\s*[,;]?\s*(?=\d)/i, '$1 ').replace(/\s*[EÖ]$/i, '');

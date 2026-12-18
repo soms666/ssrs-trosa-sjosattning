@@ -1,4 +1,4 @@
-import { daylight, parseCoordinates } from './places.js?v=enok-6';
+import { daylight, infoFields, parseCoordinates } from './places.js?v=enok-7';
 
 const theme = document.querySelector('#theme');
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -214,13 +214,19 @@ loginForm.addEventListener('submit', async event => {
   finally { button.disabled = false; }
 });
 
-try {
-  const stored = localStorage.getItem('ssrs-auth-token');
-  if (stored) fetch(`${commentsConfig.apiUrl}/auth/session`, { headers: { Authorization: `Bearer ${stored}` } })
-    .then(response => response.json())
-    .then(data => { if (data.authenticated) setAuthToken(stored); else localStorage.removeItem('ssrs-auth-token'); })
-    .catch(() => { /* Keep public reading available if auth is offline. */ });
-} catch { /* Storage is optional. */ }
+async function restoreSession() {
+  try {
+    const stored = localStorage.getItem('ssrs-auth-token');
+    if (!stored || authToken || !navigator.onLine) return;
+    const response = await fetch(`${commentsConfig.apiUrl}/auth/session`, { headers: { Authorization: `Bearer ${stored}` } });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (stored !== localStorage.getItem('ssrs-auth-token')) return;
+    if (data.authenticated) setAuthToken(stored);
+    else localStorage.removeItem('ssrs-auth-token');
+  } catch { /* Public reading works without storage or a network. */ }
+}
+restoreSession();
 
 function updateCommentCount(card, count) {
   const badge = card.querySelector('.comment-badge');
@@ -343,6 +349,105 @@ function mapLinks(ramp) {
   return actions;
 }
 
+const infoDialog = document.querySelector('#info-dialog');
+const infoSummary = document.querySelector('#info-summary');
+const infoForm = document.querySelector('#info-form');
+const infoStatus = document.querySelector('#info-status');
+const editInfo = infoSummary.querySelector('.auth-only');
+const closeInfo = infoDialog.querySelector('.map-detail-close');
+let infoPlace;
+
+for (const [key, [title, options]] of Object.entries(infoFields)) {
+  const field = document.createElement('fieldset');
+  const legend = document.createElement('legend');
+  legend.textContent = title;
+  field.append(legend);
+  for (const [value, text] of Object.entries({ ...options, '': 'Okänt' })) {
+    const label = document.createElement('label');
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = key;
+    radio.value = value;
+    label.append(radio, text);
+    field.append(label);
+  }
+  document.querySelector('#info-fields').append(field);
+}
+
+function showInfo(place, message = '') {
+  infoPlace = place;
+  const info = place.info || {};
+  infoDialog.querySelector('h2').textContent = place.name;
+  const list = infoSummary.querySelector('dl');
+  list.replaceChildren();
+  for (const [key, [title, options]] of Object.entries(infoFields)) {
+    if (!Object.hasOwn(options, info[key])) continue;
+    const term = document.createElement('dt');
+    const value = document.createElement('dd');
+    term.textContent = title;
+    value.textContent = options[info[key]];
+    list.append(term, value);
+  }
+  document.querySelector('#info-note').textContent = info.note || (list.childElementCount ? '' : 'Ingen platsinformation ännu.');
+  document.querySelector('#info-updated').textContent = info.updatedAt
+    ? 'Uppdaterad ' + new Date(info.updatedAt).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm' })
+      + (info.author ? ' av ' + info.author : '') : '';
+  infoForm.hidden = true;
+  infoSummary.hidden = false;
+  infoStatus.textContent = message;
+  if (!infoDialog.open) infoDialog.showModal();
+  else closeInfo.focus();
+  infoDialog.scrollTop = 0;
+}
+
+closeInfo.addEventListener('click', () => infoDialog.close());
+infoSummary.querySelector('.guest-only').addEventListener('click', openLogin);
+editInfo.addEventListener('click', () => {
+  const info = infoPlace.info || {};
+  for (const radio of infoForm.querySelectorAll('input[type=radio]')) {
+    radio.checked = radio.value === (info[radio.name] || '');
+  }
+  infoForm.elements.note.value = info.note || '';
+  infoForm.elements.author.value = '';
+  infoSummary.hidden = true;
+  infoForm.hidden = false;
+  infoStatus.textContent = '';
+  infoForm.querySelector(':checked').focus({ preventScroll: true });
+  infoDialog.scrollTop = 0;
+});
+infoForm.querySelector('[type=button]').addEventListener('click', () => showInfo(infoPlace));
+infoDialog.addEventListener('cancel', event => { if (closeInfo.disabled) event.preventDefault(); });
+infoForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (usingCopy || !navigator.onLine || closeInfo.disabled) return;
+  if (!authToken) return openLogin();
+  const info = Object.fromEntries([...new FormData(infoForm)].filter(([, value]) => value.trim()));
+  closeInfo.disabled = true;
+  infoForm.inert = true;
+  infoStatus.textContent = 'Sparar…';
+  try {
+    const response = await fetch(`${commentsConfig.apiUrl}/places/${encodeURIComponent(infoPlace.id)}`, {
+      method: 'PATCH', headers: authHeaders(), signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ info, previousUpdate: infoPlace.info?.updatedAt })
+    });
+    const data = await response.json();
+    if (response.status === 401) { setAuthToken(''); openLogin(); }
+    if (!response.ok || !data.info) {
+      infoStatus.textContent = data.error || 'Platsinformationen kunde inte sparas.';
+      return;
+    }
+    infoPlace.info = data.info;
+    saveSnapshot();
+    closeInfo.disabled = false;
+    showInfo(infoPlace, 'Platsinformationen har sparats.');
+  } catch {
+    infoStatus.textContent = 'Kunde inte bekräfta att platsinformationen sparats. Kontrollera anslutningen och försök igen.';
+  } finally {
+    closeInfo.disabled = false;
+    infoForm.inert = false;
+  }
+});
+
 function placeTools(place) {
   const row = document.createElement('div');
   row.className = 'place-tools';
@@ -356,6 +461,14 @@ function placeTools(place) {
     row.append(sun);
   }
   if (place.id) {
+    const info = document.createElement('button');
+    info.type = 'button';
+    info.className = 'place-info';
+    info.textContent = 'Platsinfo';
+    info.setAttribute('aria-label', `Platsinfo för ${place.name}`);
+    info.setAttribute('aria-haspopup', 'dialog');
+    info.addEventListener('click', () => showInfo(place));
+    row.prepend(info);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'share-place';
@@ -790,6 +903,7 @@ function updateOfflineUi() {
   tag.textContent = navigator.onLine ? 'Nätfel' : 'Offline';
   if (stamp) tag.append('\n', stamp);
   for (const button of [mapView, document.querySelector('#map-button'), manageButton]) button.disabled = limited;
+  infoForm.querySelector('[type=submit]').disabled = limited;
   authButton.disabled = limited && !authToken;
   if (limited && !mapSection.hidden) showView(false, false);
 }
@@ -806,7 +920,8 @@ function saveSnapshot() {
   if (!downloadedAt || usingCopy) return;
   try {
     localStorage.setItem(snapshotKey, JSON.stringify({ downloadedAt, ramps },
-      ['downloadedAt', 'ramps', 'id', 'name', 'latitude', 'longitude', 'source', 'accuracyM', 'verifiedAt']));
+      ['downloadedAt', 'ramps', 'id', 'name', 'latitude', 'longitude', 'source', 'accuracyM', 'verifiedAt',
+        'info', ...Object.keys(infoFields), 'note', 'author', 'updatedAt']));
     copySaved = true;
   } catch {
     copySaved = false;
@@ -831,6 +946,7 @@ function restoreSnapshot() {
 window.addEventListener('offline', updateOfflineUi);
 window.addEventListener('online', () => {
   updateOfflineUi();
+  restoreSession();
   if (usingCopy || !downloadedAt) loadPlaces();
 });
 
@@ -856,12 +972,17 @@ async function loadPlaces() {
       const override = overrides.get(ramp.id);
       if (!override) return ramp;
       const changedPosition = override.latitude != null && override.longitude != null;
-      return { ...ramp, name: override.name || ramp.name, verifiedAt: override.verifiedAt,
+      return { ...ramp, name: override.name || ramp.name, verifiedAt: override.verifiedAt, info: override.info,
         latitude: changedPosition ? override.latitude : ramp.latitude,
         longitude: changedPosition ? override.longitude : ramp.longitude,
         ...(changedPosition ? { mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${override.latitude},${override.longitude}`)}` } : {}) };
     });
     ramps = base.concat(added.places);
+    if (infoDialog.open) {
+      const current = ramps.find(place => place.id === infoPlace.id);
+      if (current) showInfo(current);
+      else infoDialog.close();
+    }
     usingCopy = false;
     downloadedAt = Date.now();
     saveSnapshot();
