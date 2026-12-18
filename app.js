@@ -1,3 +1,20 @@
+import { daylight, parseCoordinates } from './places.js?v=enok-6';
+
+const theme = document.querySelector('#theme');
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const dark = theme.value === 'dark' || (theme.value === 'auto' && systemDark.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#14191f' : '#ffe500';
+}
+try { theme.value = localStorage.getItem('ssrs-theme') || 'auto'; } catch { /* Storage is optional. */ }
+theme.addEventListener('change', () => {
+  applyTheme();
+  try { localStorage.setItem('ssrs-theme', theme.value); } catch { /* Apply for this session. */ }
+});
+systemDark.addEventListener('change', applyTheme);
+applyTheme();
+
 let ramps = [];
 let selectedLocation = null;
 
@@ -49,6 +66,7 @@ function updateAuthUi() {
   authButton.textContent = authToken ? 'Logga ut' : 'Logga in';
   manageButton.textContent = managingPlaces ? 'Stäng hantering' : 'Hantera platser';
   mapController?.updateAuth();
+  updateOfflineUi();
   document.querySelectorAll('.auth-only').forEach(element => { element.hidden = !authToken; });
   document.querySelectorAll('.guest-only').forEach(element => { element.hidden = !!authToken; });
   document.querySelectorAll('.manage-only').forEach(element => { element.hidden = !authToken || !managingPlaces; });
@@ -79,10 +97,10 @@ async function showView(showMap, scroll = true) {
   }
   if (!showMap) { mapController?.closeDetails(); return; }
   try {
-    mapPromise ||= import('./map.js?v=enok-5').then(module => module.createPlacesMap(
+    mapPromise ||= import('./map.js?v=enok-6').then(module => module.createPlacesMap(
       document.querySelector('#places-map'), document.querySelector('#map-status'),
       document.querySelector('#enok-status'), document.querySelector('#enok-credit'),
-      document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken, mapLinks
+      document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken, mapLinks, placeTools
     ));
     mapController = await mapPromise;
     if (!mapSection.hidden) { mapController.resize(); refreshMap(); await mapController.showEnok(); }
@@ -325,11 +343,94 @@ function mapLinks(ramp) {
   return actions;
 }
 
+function placeTools(place) {
+  const row = document.createElement('div');
+  row.className = 'place-tools';
+  if (Number.isFinite(place.latitude) && Number.isFinite(place.longitude)) {
+    const sun = document.createElement('span');
+    sun.className = 'daylight';
+    sun.title = 'Ungefärliga tider i dag, svensk tid';
+    sun.dataset.latitude = place.latitude;
+    sun.dataset.longitude = place.longitude;
+    sun.textContent = daylight(place);
+    row.append(sun);
+  }
+  if (place.id) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'share-place';
+    button.textContent = 'Dela';
+    button.setAttribute('aria-label', `Dela ${place.name}`);
+    const feedback = document.createElement('span');
+    feedback.setAttribute('role', 'status');
+    button.addEventListener('click', async () => {
+      const url = new URL('./', location.href);
+      url.hash = 'plats=' + encodeURIComponent(place.id);
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: place.name, text: place.name, url: url.href });
+          return;
+        } catch (error) {
+          if (error.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url.href);
+        feedback.textContent = 'Länk kopierad';
+        setTimeout(() => { feedback.textContent = ''; }, 2500);
+      } catch {
+        window.prompt('Kopiera länken till platsen', url.href);
+      }
+    });
+    row.append(button, feedback);
+  }
+  return row;
+}
+
+function refreshSun() {
+  for (const sun of document.querySelectorAll('.daylight')) {
+    sun.textContent = daylight({ latitude: Number(sun.dataset.latitude), longitude: Number(sun.dataset.longitude) });
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshSun(); });
+setInterval(() => { if (!document.hidden) refreshSun(); }, 60000);
+
+function clearSharedPlace() {
+  if (location.hash.startsWith('#plats=')) history.replaceState(null, '', location.pathname + location.search);
+  document.querySelector('#shared-status').textContent = '';
+}
+
+function openSharedPlace() {
+  const id = new URLSearchParams(location.hash.slice(1)).get('plats');
+  const message = document.querySelector('#shared-status');
+  message.textContent = '';
+  places.querySelector('.shared')?.classList.remove('shared');
+  if (!id) return;
+  if (filter.value) { filter.value = ''; render(); }
+  showView(false, false);
+  const card = [...places.children].find(item => item.dataset.placeId === id);
+  if (!card) {
+    message.textContent = 'Den delade platsen finns inte i den här listan.';
+    message.scrollIntoView({ block: 'center' });
+    return;
+  }
+  card.classList.add('shared');
+  card.tabIndex = -1;
+  const reveal = () => {
+    if (!card.isConnected || !card.classList.contains('shared')) return;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'center', behavior: 'instant' });
+  };
+  if (document.readyState === 'complete') reveal();
+  else window.addEventListener('load', () => requestAnimationFrame(reveal), { once: true });
+}
+window.addEventListener('hashchange', openSharedPlace);
+
 function render(savedId) {
   const canSort = selectedLocation && ramps.some(ramp => ramp.latitude != null);
   sort.querySelector('[value="distance"]').disabled = !canSort;
   const nearest = canSort && sort.value === 'distance';
-  document.querySelector('#places-title').textContent = nearest ? `Närmast ${selectedLocation.name}` : 'Alla sjösättningsplatser';
+  document.querySelector('#places-title').textContent = nearest ? `Närmast ${selectedLocation.label || selectedLocation.name}` : 'Alla sjösättningsplatser';
   document.querySelector('#distance-info').textContent = selectedLocation ? `Avstånd fågelvägen från ${selectedLocation.name}. ` : '';
 
   const query = filter.value.trim().toLocaleLowerCase('sv');
@@ -357,7 +458,13 @@ function render(savedId) {
         : ramp.source === 'map' ? 'Tillagd via kartlänk' : `Tillagd via appen · GPS ±${Math.round(ramp.accuracyM)} m`;
       info.append(meta);
     }
-    const actions = mapLinks(ramp);
+    if (ramp.id) card.dataset.placeId = ramp.id;
+    if (ramp.latitude != null) {
+      const coordinates = document.createElement('div');
+      coordinates.className = 'coordinates';
+      coordinates.textContent = `${ramp.latitude.toFixed(6)}, ${ramp.longitude.toFixed(6)}`;
+      info.append(coordinates);
+    }
     card.append(info);
     if (selectedLocation && ramp.latitude != null) {
       const km = distanceKm(selectedLocation, ramp);
@@ -368,9 +475,15 @@ function render(savedId) {
       card.append(distance);
       if (nearest && index === 0) card.classList.add('nearest');
     }
-    if (actions.childElementCount) card.append(actions);
-    addComments(card, ramp);
-    if (commentsConfig.apiUrl && ramp.id) addPlaceEditor(card, ramp);
+    if (!usingCopy) {
+      const actions = mapLinks(ramp);
+      if (actions.childElementCount) card.append(actions);
+    }
+    card.append(placeTools(ramp));
+    if (!usingCopy) {
+      addComments(card, ramp);
+      if (commentsConfig.apiUrl && ramp.id) addPlaceEditor(card, ramp);
+    }
     return card;
   }));
   filterToggle.textContent = query ? 'Filter (1) & sortering' : 'Filter & sortering';
@@ -434,6 +547,7 @@ function addPlaceEditor(card, ramp) {
         if (ramp.id?.startsWith('app-')) ramp.source = 'gps';
         ramp.mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ramp.latitude},${ramp.longitude}`)}`;
       }
+      saveSnapshot();
       render(ramp.id);
       refreshMap();
       placesStatus.textContent = `${ramp.name} har uppdaterats.`;
@@ -445,6 +559,7 @@ function addPlaceEditor(card, ramp) {
     try {
       await change('DELETE');
       ramps = ramps.filter(item => item !== ramp);
+      saveSnapshot();
       render();
       refreshMap();
       document.querySelector('#add-place-status').textContent = '';
@@ -457,7 +572,7 @@ filterToggle.addEventListener('click', () => {
   filters.hidden = !filters.hidden;
   filterToggle.setAttribute('aria-expanded', String(!filters.hidden));
 });
-filter.addEventListener('input', () => render());
+filter.addEventListener('input', () => { clearSharedPlace(); render(); });
 sort.addEventListener('change', () => render());
 
 const locationInput = document.querySelector('#location-input');
@@ -472,10 +587,11 @@ function resetSearch() {
   return ++searchRequest;
 }
 
-function selectLocation({ latitude, longitude, name }) {
+function selectLocation({ latitude, longitude, name }, label) {
   resetSearch();
+  clearSharedPlace();
   locationInput.value = name || '';
-  selectedLocation = { latitude, longitude, name: name || 'min position' };
+  selectedLocation = { latitude, longitude, label, name: name || 'min position' };
   filter.value = '';
   filters.hidden = true;
   filterToggle.setAttribute('aria-expanded', 'false');
@@ -484,10 +600,27 @@ function selectLocation({ latitude, longitude, name }) {
   showView(false);
 }
 
-async function searchLocation() {
+async function searchLocation(submitted = false) {
   const request = resetSearch();
   const name = locationInput.value.trim();
   if (name.length < 2) { status.textContent = 'Skriv minst två tecken.'; return; }
+  if (/\d|°/.test(name)) {
+    const point = parseCoordinates(name);
+    if (!point) {
+      status.textContent = 'Ange latitud först, sedan longitud i Sverige. Exempel 58.8843, 17.5709 eller N 58° 53.058′ E 017° 34.254′.';
+      return;
+    }
+    const label = `${point.latitude.toFixed(6)}, ${point.longitude.toFixed(6)}`;
+    const choose = () => selectLocation({ ...point, name: label }, 'vald punkt');
+    if (submitted) return choose();
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `Sök nära ${label}`;
+    button.addEventListener('click', choose);
+    results.append(button);
+    return;
+  }
+  if (!navigator.onLine) { status.textContent = 'Utan nät kan du söka med koordinater, GPS eller filtrera listan.'; return; }
   status.textContent = 'Söker orter…';
   try {
     const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
@@ -514,7 +647,7 @@ locationInput.addEventListener('input', () => {
 });
 document.querySelector('#location-form').addEventListener('submit', event => {
   event.preventDefault();
-  searchLocation();
+  searchLocation(true);
 });
 locate.addEventListener('click', () => {
   const request = resetSearch();
@@ -621,6 +754,7 @@ document.querySelector('#add-place-form').addEventListener('submit', async event
     if (response.status === 401) { setAuthToken(''); openLogin(); }
     if (!response.ok) throw new Error(data.error || 'Platsen kunde inte sparas.');
     ramps.push(data.place);
+    saveSnapshot();
     filter.value = '';
     showView(false, false);
     render(data.place.id);
@@ -634,20 +768,90 @@ document.querySelector('#add-place-form').addEventListener('submit', async event
   finally { save.disabled = !capturedPosition; }
 });
 
+const snapshotKey = 'ssrs-places-v1:' + new URL('./', location.href).pathname;
+const offlineReady = document.querySelector('#offline-ready');
+let downloadedAt;
+let usingCopy = false;
+let shellReady = false;
+let copySaved = false;
+let loading = false;
+
+function updateOfflineUi() {
+  const limited = usingCopy || !navigator.onLine;
+  const banner = document.querySelector('#offline-banner');
+  const stamp = downloadedAt ? new Date(downloadedAt).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  offlineReady.textContent = shellReady && copySaved ? `Offlinekopia sparad\n${stamp}` : 'Offlinekopia saknas eller förbereds.';
+  document.body.classList.toggle('limited', limited);
+  banner.hidden = !limited;
+  banner.textContent = (stamp ? `Sparad lista från ${stamp}. Uppgifterna kan ha ändrats. ` : 'Ingen sparad lista. ')
+    + 'Karta, ortssökning och kommentarer kräver nät.';
+  const tag = document.querySelector('#offline-tag');
+  tag.hidden = !limited;
+  tag.textContent = navigator.onLine ? 'Nätfel' : 'Offline';
+  if (stamp) tag.append('\n', stamp);
+  for (const button of [mapView, document.querySelector('#map-button'), manageButton]) button.disabled = limited;
+  authButton.disabled = limited && !authToken;
+  if (limited && !mapSection.hidden) showView(false, false);
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    shellReady = true;
+    updateOfflineUi();
+  }).catch(() => { offlineReady.textContent = 'Offline-läge är inte tillgängligt i den här webbläsaren.'; });
+}
+
+// Store the merged public list only. A raw PDF list would restore deleted or moved places.
+function saveSnapshot() {
+  if (!downloadedAt || usingCopy) return;
+  try {
+    localStorage.setItem(snapshotKey, JSON.stringify({ downloadedAt, ramps },
+      ['downloadedAt', 'ramps', 'id', 'name', 'latitude', 'longitude', 'source', 'accuracyM', 'verifiedAt']));
+    copySaved = true;
+  } catch {
+    copySaved = false;
+    try { localStorage.removeItem(snapshotKey); } catch { /* Storage is disabled. */ }
+  }
+  updateOfflineUi();
+}
+
+function restoreSnapshot() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(snapshotKey));
+    if (!saved || !Number.isFinite(saved.downloadedAt) || !Array.isArray(saved.ramps)) return;
+    if (!saved.ramps.every(item => typeof item.name === 'string' && (item.id == null || typeof item.id === 'string')
+      && ((item.latitude === null && item.longitude === null) ||
+        (Number.isFinite(item.latitude) && Number.isFinite(item.longitude) && item.latitude >= 55 && item.latitude <= 70 && item.longitude >= 10 && item.longitude <= 25)))) return;
+    ramps = saved.ramps;
+    downloadedAt = saved.downloadedAt;
+    copySaved = true;
+  } catch { /* No usable local copy. */ }
+}
+
+window.addEventListener('offline', updateOfflineUi);
+window.addEventListener('online', () => {
+  updateOfflineUi();
+  if (usingCopy || !downloadedAt) loadPlaces();
+});
+
 const retry = document.querySelector('#retry');
 retry.addEventListener('click', loadPlaces);
 async function loadPlaces() {
+  if (loading) return;
+  loading = true;
   retry.hidden = true;
   placesStatus.textContent = 'Hämtar platser…';
   try {
+    if (!navigator.onLine) throw new Error();
     const source = await fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`, { signal: AbortSignal.timeout(10000) });
     if (!source.ok) throw new Error();
     const data = await source.json();
     const response = await fetch(`${commentsConfig.apiUrl}/places`, { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error();
     const added = await response.json();
-    const overrides = new Map((added.overrides || []).map(row => [row.id, row]));
-    ramps = data.map(ramp => ({ ...ramp, id: ramp.googleUrl ? new URL(ramp.googleUrl).pathname.split('/').filter(Boolean).at(-1) : null }))
+    if (!Array.isArray(added.places) || !Array.isArray(added.overrides)) throw new Error();
+    const overrides = new Map(added.overrides.map(row => [row.id, row]));
+    const base = data.map(ramp => ({ ...ramp, id: ramp.googleUrl ? new URL(ramp.googleUrl).pathname.split('/').filter(Boolean).at(-1) : null }))
       .filter(ramp => !overrides.get(ramp.id)?.deletedAt).map(ramp => {
       const override = overrides.get(ramp.id);
       if (!override) return ramp;
@@ -657,14 +861,21 @@ async function loadPlaces() {
         longitude: changedPosition ? override.longitude : ramp.longitude,
         ...(changedPosition ? { mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${override.latitude},${override.longitude}`)}` } : {}) };
     });
-    ramps.push(...added.places);
+    ramps = base.concat(added.places);
+    usingCopy = false;
+    downloadedAt = Date.now();
+    saveSnapshot();
     placesStatus.textContent = '';
-    render();
-    refreshMap();
     loadCommentCounts();
   } catch {
-    placesStatus.textContent = 'Platslistan kunde inte hämtas just nu.';
-    retry.hidden = false;
-  }
+    usingCopy = true;
+    if (!downloadedAt) restoreSnapshot();
+    placesStatus.textContent = downloadedAt ? 'Visar sparade platser. Uppgifterna kan ha ändrats.' : 'Platslistan kunde inte hämtas och ingen sparad kopia finns.';
+    retry.hidden = !navigator.onLine;
+  } finally { loading = false; }
+  updateOfflineUi();
+  render();
+  refreshMap();
+  if (downloadedAt) openSharedPlace();
 }
 loadPlaces();

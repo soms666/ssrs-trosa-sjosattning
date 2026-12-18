@@ -52,7 +52,7 @@ export function reportAge(reportedAt, now = Date.now()) {
   return `för ${Math.floor(minutes / 1440)} dygn sedan`;
 }
 
-export async function createPlacesMap(container, status, enokStatus, enokCredit, detailCard, apiUrl, getAuthToken, mapLinks) {
+export async function createPlacesMap(container, status, enokStatus, enokCredit, detailCard, apiUrl, getAuthToken, mapLinks, placeTools) {
   const gl = await import('./assets/maplibre/maplibre-gl.mjs');
   gl.setWorkerUrl(new URL('./assets/maplibre/maplibre-gl-worker.mjs', import.meta.url).href);
   const map = new gl.Map({
@@ -278,6 +278,8 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
         updateAuth();
         drawGroups();
         pin.setAttribute('aria-pressed', 'true');
+        popup.querySelector('.place-tools')?.remove();
+        weather.before(placeTools(place));
         detailCard.replaceChildren(popup);
         detailCard.hidden = false;
         detailCard.scrollTop = 0;

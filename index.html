@@ -13,10 +13,10 @@
     <link rel="manifest" href="manifest.webmanifest?v=enok-2" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=enok-5" />
+    <link rel="stylesheet" href="styles.css?v=enok-6" />
     <link rel="stylesheet" href="assets/maplibre/maplibre-gl.css" />
     <script src="comments-config.js?v=shared-login-2" defer></script>
-    <script src="app.js?v=enok-5" defer></script>
+    <script type="module" src="app.js?v=enok-6"></script>
   </head>
   <body id="top">
     <header class="topbar">
@@ -31,23 +31,28 @@
         <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg>
       </button>
       <nav id="site-menu" class="site-menu" aria-label="Meny" hidden>
+        <label class="theme-setting">Tema
+          <select id="theme"><option value="auto">Automatiskt</option><option value="light">Ljust</option><option value="dark">Mörkt</option></select>
+        </label>
         <button id="push-button" type="button">Aktivera notiser</button>
         <button id="manage-button" class="auth-only" type="button" hidden>Hantera platser</button>
         <button id="auth-button" type="button">Logga in</button>
+        <p id="offline-ready" role="status"></p>
         <p id="push-status" role="status" aria-live="polite"></p>
       </nav>
     </header>
     <p id="preview-banner" class="preview-banner" hidden>Förhandsversion · Platser och kommentarer som sparas här förs inte automatiskt över till den publika sidan.</p>
 
+    <div id="offline-banner" role="status" hidden></div>
     <main>
       <div class="intro">
         <figure class="hero"><img src="assets/ssrs-svavare.jpeg" alt="Gul SSRS-svävare på snötäckt is" fetchpriority="high" /></figure>
 
         <section id="search" class="search-section" aria-labelledby="search-title">
-          <div class="section-heading"><span class="section-number">SJÖSÄTTNING AV SVÄVARE</span><h1 id="search-title">Var vill du sjösätta?</h1><p>Välj en ort i Sverige eller använd din position för att hitta närmaste sjösättningsplats.</p></div>
+          <div class="section-heading"><span class="section-number">SJÖSÄTTNING AV SVÄVARE</span><h1 id="search-title">Var vill du sjösätta?</h1><p>Sök på en ort, ange koordinater eller använd din position för att hitta närmaste plats.</p></div>
           <form id="location-form" class="location-form">
-            <label for="location-input">SÖK ORT</label>
-            <div class="input-row"><span class="search-icon" aria-hidden="true"></span><input id="location-input" type="search" placeholder="Trosa, Gnesta…" minlength="2" autocomplete="off" required /><button type="submit">Sök</button></div>
+            <label for="location-input">ORT ELLER KOORDINATER</label>
+            <div class="input-row"><span class="search-icon" aria-hidden="true"></span><input id="location-input" type="search" placeholder="Trosa eller 58.88, 17.57" maxlength="100" minlength="2" autocomplete="off" required /><button type="submit">Sök</button></div>
             <button type="button" id="locate">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg> Använd min position
             </button>
@@ -78,11 +83,13 @@
       <section class="places-section" aria-label="Sjösättningsplatser">
         <div class="view-bar">
           <a href="#search">↑ Sök</a>
+          <span id="offline-tag" hidden>Offline</span>
           <div class="view-switch" role="group" aria-label="Visningsläge">
             <button type="button" id="list-view" aria-controls="list-section" aria-pressed="true">Lista</button>
             <button type="button" id="map-view" aria-controls="map-section" aria-pressed="false">Karta</button>
           </div>
         </div>
+        <p id="shared-status" role="status"></p>
         <p id="places-status" role="status">Hämtar platser…</p>
         <button type="button" id="retry" class="primary-button" hidden>Försök igen</button>
         <section id="list-section" aria-labelledby="places-title">
