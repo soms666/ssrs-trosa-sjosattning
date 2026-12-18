@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Sjösättingsplatser Enok",
-  "short_name": "Sjösättingsplatser Enok",
+  "name": "Sjösättningsplatser Enok",
+  "short_name": "Sjösättningsplatser Enok",
   "description": "Hitta sjösättningsplatser för svävare och läs kommentarer från besökare.",
   "start_url": "./",
   "scope": "./",

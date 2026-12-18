@@ -7,25 +7,30 @@
     <meta name="theme-color" content="#ffe500" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Sjösättingsplatser Enok" />
+    <meta name="apple-mobile-web-app-title" content="Sjösättningsplatser Enok" />
     <meta name="description" content="Hitta sjösättningsplatser för svävare och läs kommentarer från besökare. En guide för SSRS Trosa." />
-    <title>Sjösättingsplatser Enok</title>
-    <link rel="manifest" href="manifest.webmanifest?v=enok-1" />
+    <title>Sjösättningsplatser Enok</title>
+    <link rel="manifest" href="manifest.webmanifest?v=enok-2" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=ais-4" />
+    <link rel="stylesheet" href="styles.css?v=enok-5" />
     <link rel="stylesheet" href="assets/maplibre/maplibre-gl.css" />
     <script src="comments-config.js?v=shared-login-2" defer></script>
-    <script src="app.js?v=ais-4" defer></script>
+    <script src="app.js?v=enok-5" defer></script>
   </head>
-  <body>
+  <body id="top">
     <header class="topbar">
-      <div class="brand">
-        <button id="menu-button" class="brand-mark" type="button" aria-label="Meny" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">≈</span></button>
-        <a class="brand-name" href="#top" aria-label="SSRS Trosa, till toppen"><strong>SSRS TROSA</strong><small>SJÖSÄTTNINGSPLATSER</small></a>
-      </div>
+      <a class="brand" href="#top" aria-label="SSRS Trosa, till toppen">
+        <span class="brand-mark" aria-hidden="true">≈</span>
+        <span><strong>SSRS TROSA</strong><small>SJÖSÄTTNINGSPLATSER</small></span>
+      </a>
+      <button id="map-button" type="button" aria-controls="map-section">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg> Karta
+      </button>
+      <button id="menu-button" type="button" aria-label="Meny" aria-expanded="false" aria-controls="site-menu">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg>
+      </button>
       <nav id="site-menu" class="site-menu" aria-label="Meny" hidden>
-        <button id="map-button" type="button" aria-controls="map-section" aria-expanded="false">Visa karta</button>
         <button id="push-button" type="button">Aktivera notiser</button>
         <button id="manage-button" class="auth-only" type="button" hidden>Hantera platser</button>
         <button id="auth-button" type="button">Logga in</button>
@@ -34,30 +39,26 @@
     </header>
     <p id="preview-banner" class="preview-banner" hidden>Förhandsversion · Platser och kommentarer som sparas här förs inte automatiskt över till den publika sidan.</p>
 
-    <main id="top">
-      <figure class="hero"><img src="assets/ssrs-svavare.jpeg" alt="Gul SSRS-svävare på snötäckt is" fetchpriority="high" /></figure>
+    <main>
+      <div class="intro">
+        <figure class="hero"><img src="assets/ssrs-svavare.jpeg" alt="Gul SSRS-svävare på snötäckt is" fetchpriority="high" /></figure>
 
-      <section class="search-section" aria-labelledby="search-title">
-        <div class="section-heading"><span class="section-number">01 / SÖK</span><h1 id="search-title">Var vill du sjösätta?</h1><p>Välj en ort i Sverige så visas närmaste sjösättningsplats först.</p></div>
-        <form id="location-form" class="location-form">
-          <label for="location-input">SÖK ORT</label>
-          <div class="input-row"><span class="search-icon" aria-hidden="true"></span><input id="location-input" type="search" placeholder="Exempel: Trosa, Gnesta, Nyköping" autocomplete="off" required /><button type="submit">Sök plats</button></div>
-        </form>
-        <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
-        <div id="location-results" class="location-results" aria-label="Ortresultat"></div>
-        <div id="selected-location" class="selected-location" hidden></div>
-      </section>
-
-      <section id="map-section" class="map-section" aria-labelledby="map-title" hidden>
-        <div class="section-heading"><h2 id="map-title">Karta över platserna</h2><p>Tryck på en nål för att se platsens namn och öppna vägbeskrivning.</p></div>
-        <p id="map-status" role="status" aria-live="polite"></p>
-        <div class="ais-panel"><button id="enok-refresh" type="button">Uppdatera Enoks position</button><p id="enok-status" role="status" aria-live="polite"></p><p id="enok-credit">AIS-data: <a href="https://openwaters.io/ais/" target="_blank" rel="noopener noreferrer">Open Waters AIS</a>. Positionen kan vara fördröjd eller saknas och ska inte användas för navigering eller beslut vid larm.</p></div>
-        <div id="places-map" class="places-map" aria-label="Karta över sjösättningsplatser"></div>
-        <div id="map-place-details" class="map-place-details" tabindex="-1" hidden></div>
-      </section>
+        <section id="search" class="search-section" aria-labelledby="search-title">
+          <div class="section-heading"><span class="section-number">SJÖSÄTTNING AV SVÄVARE</span><h1 id="search-title">Var vill du sjösätta?</h1><p>Välj en ort i Sverige eller använd din position för att hitta närmaste sjösättningsplats.</p></div>
+          <form id="location-form" class="location-form">
+            <label for="location-input">SÖK ORT</label>
+            <div class="input-row"><span class="search-icon" aria-hidden="true"></span><input id="location-input" type="search" placeholder="Trosa, Gnesta…" minlength="2" autocomplete="off" required /><button type="submit">Sök</button></div>
+            <button type="button" id="locate">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg> Använd min position
+            </button>
+          </form>
+          <div id="search-status" class="search-status" role="status" aria-live="polite"></div>
+          <div id="location-results" class="location-results" aria-label="Ortresultat"></div>
+        </section>
+      </div>
 
       <section class="add-place-section manage-only" aria-labelledby="add-place-title" hidden>
-        <div class="section-heading"><span class="section-number">02 / BIDRA</span><h2 id="add-place-title">Saknas en plats?</h2><p>Lägg till den med en delningslänk från Google Maps eller Apple Kartor, eller använd telefonens GPS-position. Kontrollera kartnålen innan du sparar.</p></div>
+        <div class="section-heading"><span class="section-number">BIDRA</span><h2 id="add-place-title">Saknas en plats?</h2><p>Lägg till den med en delningslänk från Google Maps eller Apple Kartor, eller använd telefonens GPS-position. Kontrollera kartnålen innan du sparar.</p></div>
         <button id="add-place-button" class="primary-button" type="button">Lägg till plats</button>
         <form id="add-place-form" class="add-place-form" hidden>
           <label for="new-place-name">Platsens namn</label>
@@ -74,16 +75,45 @@
         <p id="add-place-status" role="status" aria-live="polite"></p>
       </section>
 
-      <section class="places-section" aria-labelledby="places-title">
-        <div class="section-heading"><span class="section-number">02 / PLATSER</span><h2 id="places-title">Alla sjösättningsplatser</h2><p>Öppna vägbeskrivning i den kartapp du föredrar. Kontrollera alltid lokala förhållanden före användning.</p></div>
-        <div class="list-tools">
-          <div class="list-control"><label for="filter-input">FILTRERA LISTAN</label><input id="filter-input" type="search" placeholder="Sök sjö, ort eller plats..." /></div>
-          <div class="list-control"><label for="sort-select">SORTERA</label><select id="sort-select"><option value="name">Platsnamn (A–Ö)</option><option value="distance" disabled>Avstånd (närmast först)</option></select></div>
-          <span id="result-count"></span>
+      <section class="places-section" aria-label="Sjösättningsplatser">
+        <div class="view-bar">
+          <a href="#search">↑ Sök</a>
+          <div class="view-switch" role="group" aria-label="Visningsläge">
+            <button type="button" id="list-view" aria-controls="list-section" aria-pressed="true">Lista</button>
+            <button type="button" id="map-view" aria-controls="map-section" aria-pressed="false">Karta</button>
+          </div>
         </div>
-        <div id="places" class="places-list"></div>
-        <p id="places-status" role="status" aria-live="polite"></p>
-        <p id="empty-state" class="empty-state" hidden>Inga platser matchar din sökning.</p>
+        <p id="places-status" role="status">Hämtar platser…</p>
+        <button type="button" id="retry" class="primary-button" hidden>Försök igen</button>
+        <section id="list-section" aria-labelledby="places-title">
+          <div class="section-heading">
+            <h2 id="places-title">Alla sjösättningsplatser</h2>
+            <p><span id="distance-info"></span>Kontrollera alltid lokala förhållanden före användning.</p>
+          </div>
+          <div class="list-summary">
+            <span id="result-count" role="status"></span>
+            <button id="filter-toggle" type="button" aria-expanded="false" aria-controls="filters">Filter &amp; sortering</button>
+          </div>
+          <div class="list-tools" id="filters" hidden>
+            <div class="list-control"><label for="filter-input">FILTRERA LISTAN</label><input id="filter-input" type="search" placeholder="Sök sjö, ort eller plats..." /></div>
+            <div class="list-control"><label for="sort-select">SORTERA</label><select id="sort-select"><option value="name">Platsnamn (A–Ö)</option><option value="distance" disabled>Avstånd (närmast först)</option></select></div>
+          </div>
+          <div id="places" class="places-list"></div>
+          <p id="empty-state" class="empty-state" hidden>Inga platser matchar din sökning.</p>
+        </section>
+
+        <section id="map-section" aria-label="Karta över platserna" hidden>
+          <p id="map-status" role="status">Laddar karta…</p>
+          <div class="map-frame">
+            <div id="places-map" class="places-map" aria-label="Karta över sjösättningsplatser"></div>
+            <div id="map-place-details" class="map-place-details" role="region" aria-label="Platsinformation" tabindex="-1" hidden></div>
+          </div>
+          <div class="ais-panel">
+            <button id="enok-refresh" type="button" disabled>Uppdatera Enoks position</button>
+            <p id="enok-status" role="status"></p>
+            <p id="enok-credit">AIS-data: <a href="https://openwaters.io/ais/" target="_blank" rel="noopener noreferrer">Open Waters AIS</a>. Positionen kan vara fördröjd eller saknas och ska inte användas för navigering eller beslut vid larm.</p>
+          </div>
+        </section>
       </section>
     </main>
 

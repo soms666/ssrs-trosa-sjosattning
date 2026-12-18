@@ -12,7 +12,11 @@ const commentCounts = {};
 const authButton = document.querySelector('#auth-button');
 const menuButton = document.querySelector('#menu-button');
 const siteMenu = document.querySelector('#site-menu');
-const mapButton = document.querySelector('#map-button');
+const listView = document.querySelector('#list-view');
+const mapView = document.querySelector('#map-view');
+const filters = document.querySelector('#filters');
+const filterToggle = document.querySelector('#filter-toggle');
+const placesStatus = document.querySelector('#places-status');
 const mapSection = document.querySelector('#map-section');
 const pushButton = document.querySelector('#push-button');
 const pushStatus = document.querySelector('#push-status');
@@ -44,11 +48,10 @@ function setAuthToken(token) {
 function updateAuthUi() {
   authButton.textContent = authToken ? 'Logga ut' : 'Logga in';
   manageButton.textContent = managingPlaces ? 'Stäng hantering' : 'Hantera platser';
-  document.querySelector('.places-section .section-number').textContent = managingPlaces ? '03 / PLATSER' : '02 / PLATSER';
+  mapController?.updateAuth();
   document.querySelectorAll('.auth-only').forEach(element => { element.hidden = !authToken; });
   document.querySelectorAll('.guest-only').forEach(element => { element.hidden = !!authToken; });
   document.querySelectorAll('.manage-only').forEach(element => { element.hidden = !authToken || !managingPlaces; });
-  for (const card of places.querySelectorAll('.place-card')) updateCommentCount(card, commentCounts[card.dataset.placeId] || 0);
 }
 
 function closeMenu() {
@@ -60,35 +63,47 @@ menuButton.addEventListener('click', () => {
   siteMenu.hidden = !siteMenu.hidden;
   menuButton.setAttribute('aria-expanded', String(!siteMenu.hidden));
 });
-async function openMap() {
-  mapSection.hidden = false;
-  mapButton.textContent = 'Dölj karta';
-  mapButton.setAttribute('aria-expanded', 'true');
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !siteMenu.hidden) { closeMenu(); menuButton.focus(); }
+});
+
+async function showView(showMap, scroll = true) {
   closeMenu();
-  mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.querySelector('#list-section').hidden = showMap;
+  mapSection.hidden = !showMap;
+  listView.setAttribute('aria-pressed', String(!showMap));
+  mapView.setAttribute('aria-pressed', String(showMap));
+  if (scroll) {
+    (showMap ? mapView : listView).focus({ preventScroll: true });
+    document.querySelector('.places-section').scrollIntoView();
+  }
+  if (!showMap) { mapController?.closeDetails(); return; }
   try {
-    mapPromise ||= import('./map.js?v=ais-3').then(module => module.createPlacesMap(document.querySelector('#places-map'), document.querySelector('#map-status'), document.querySelector('#enok-status'), document.querySelector('#enok-credit'), document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken));
+    mapPromise ||= import('./map.js?v=enok-5').then(module => module.createPlacesMap(
+      document.querySelector('#places-map'), document.querySelector('#map-status'),
+      document.querySelector('#enok-status'), document.querySelector('#enok-credit'),
+      document.querySelector('#map-place-details'), commentsConfig.apiUrl, () => authToken, mapLinks
+    ));
     mapController = await mapPromise;
     if (!mapSection.hidden) { mapController.resize(); refreshMap(); await mapController.showEnok(); }
   } catch {
     mapPromise = null;
-    document.querySelector('#map-status').textContent = 'Kartan kunde inte laddas. Stäng och öppna den igen.';
+    document.querySelector('#map-status').textContent = 'Kartan kunde inte laddas. Tryck på Karta för att försöka igen.';
   }
 }
-mapButton.addEventListener('click', () => {
-  if (mapSection.hidden) return openMap();
-  mapSection.hidden = true;
-  mapButton.textContent = 'Visa karta';
-  mapButton.setAttribute('aria-expanded', 'false');
-  closeMenu();
-});
+document.querySelector('#map-button').addEventListener('click', () => showView(true));
+listView.addEventListener('click', () => showView(false));
+mapView.addEventListener('click', () => showView(true));
 document.querySelector('#enok-refresh').addEventListener('click', () => mapController?.showEnok(true));
 manageButton.addEventListener('click', () => {
   managingPlaces = !managingPlaces;
   closeMenu(); updateAuthUi();
-  if (managingPlaces) document.querySelector('.add-place-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (managingPlaces) {
+    showView(false, false);
+    document.querySelector('.add-place-section').scrollIntoView();
+  }
 });
-document.addEventListener('click', event => { if (!event.target.closest('.topbar')) closeMenu(); });
+document.addEventListener('click', event => { if (!event.target.closest('#site-menu, #menu-button')) closeMenu(); });
 
 const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 if (!pushSupported) {
@@ -191,13 +206,9 @@ try {
 
 function updateCommentCount(card, count) {
   const badge = card.querySelector('.comment-badge');
-  const hint = card.querySelector('.comments-hint');
-  if (!badge || !hint) return;
-  const label = `${count} ${count === 1 ? 'kommentar' : 'kommentarer'}`;
+  if (!badge) return;
   badge.hidden = count === 0;
-  badge.querySelector('.comment-badge-count').textContent = count;
-  badge.setAttribute('aria-label', label);
-  hint.textContent = count ? `${label} att läsa · ${authToken ? 'Skriv en egen' : 'Logga in för att skriva'}` : authToken ? 'Läs eller skriv en kommentar' : 'Läs kommentarer · logga in för att skriva';
+  badge.textContent = count;
 }
 
 async function loadCommentCounts() {
@@ -217,22 +228,14 @@ function addComments(card, ramp) {
   if (!commentsConfig.apiUrl || (!ramp.id && !ramp.googleUrl)) return;
   const placeId = ramp.id || new URL(ramp.googleUrl).pathname.split('/').filter(Boolean).at(-1);
   card.dataset.placeId = placeId;
-  const badge = document.createElement('button'); badge.type = 'button'; badge.className = 'comment-badge'; badge.title = `Läs kommentarer om ${ramp.name}`;
-  const badgeIcon = document.createElement('span'); badgeIcon.className = 'comment-glyph'; badgeIcon.setAttribute('aria-hidden', 'true');
-  const badgeCount = document.createElement('span'); badgeCount.className = 'comment-badge-count';
-  badge.append(badgeIcon, badgeCount);
-  card.querySelector('.place-name').append(badge);
+  const badge = document.createElement('span'); badge.className = 'comment-badge';
   const details = document.createElement('details'); details.className = 'comments';
   const summary = document.createElement('summary');
   const summaryIcon = document.createElement('span'); summaryIcon.className = 'comment-glyph'; summaryIcon.setAttribute('aria-hidden', 'true');
-  const summaryText = document.createElement('span'); summaryText.className = 'comments-toggle-text';
-  const summaryTitle = document.createElement('strong'); summaryTitle.textContent = 'Kommentarer';
-  const summaryHint = document.createElement('small'); summaryHint.className = 'comments-hint';
-  summaryText.append(summaryTitle, summaryHint); summary.append(summaryIcon, summaryText);
+  summary.append(summaryIcon, 'Kommentarer', badge);
   const body = document.createElement('div'); body.className = 'comments-body';
   details.append(summary, body);
   card.append(details);
-  badge.addEventListener('click', () => { details.open = true; summary.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   updateCommentCount(card, commentCounts[placeId] || 0);
   details.addEventListener('toggle', async () => {
     if (!details.open || details.dataset.loaded) return;
@@ -305,11 +308,34 @@ const distanceKm = (a, b) => {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 };
 
-function render() {
+function mapLinks(ramp) {
+  const actions = document.createElement('div'); actions.className = 'place-actions';
+  const googleUrl = ramp.mapUrl || ramp.googleUrl || (ramp.id ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ramp.latitude},${ramp.longitude}`)}` : '');
+  if (googleUrl) {
+    const google = document.createElement('a'); google.className = 'map-link google'; google.href = googleUrl; google.target = '_blank'; google.rel = 'noopener noreferrer'; google.textContent = 'Google Maps';
+    actions.append(google);
+  }
+  if (googleUrl || ramp.latitude != null) {
+    const apple = document.createElement('a'); apple.className = 'map-link';
+    const params = new URLSearchParams(ramp.latitude != null ? { daddr: `${ramp.latitude},${ramp.longitude}`, dirflg: 'd' } : { q: ramp.name });
+    apple.href = `https://maps.apple.com/?${params}`; apple.target = '_blank'; apple.rel = 'noopener noreferrer';
+    apple.textContent = ramp.latitude != null ? 'Apple Kartor' : 'Sök i Apple Kartor';
+    actions.append(apple);
+  }
+  return actions;
+}
+
+function render(savedId) {
+  const canSort = selectedLocation && ramps.some(ramp => ramp.latitude != null);
+  sort.querySelector('[value="distance"]').disabled = !canSort;
+  const nearest = canSort && sort.value === 'distance';
+  document.querySelector('#places-title').textContent = nearest ? `Närmast ${selectedLocation.name}` : 'Alla sjösättningsplatser';
+  document.querySelector('#distance-info').textContent = selectedLocation ? `Avstånd fågelvägen från ${selectedLocation.name}. ` : '';
+
   const query = filter.value.trim().toLocaleLowerCase('sv');
   const visible = ramps.filter(ramp => ramp.name.toLocaleLowerCase('sv').includes(query));
-  if (sort.value === 'name') visible.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
-  if (sort.value === 'distance' && selectedLocation) visible.sort((a, b) => {
+  if (!nearest) visible.sort((a, b) => a.name.localeCompare(b.name, 'sv'));
+  else visible.sort((a, b) => {
     const da = a.latitude == null ? Infinity : distanceKm(selectedLocation, a);
     const db = b.latitude == null ? Infinity : distanceKm(selectedLocation, b);
     return da - db || a.name.localeCompare(b.name, 'sv');
@@ -317,38 +343,39 @@ function render() {
   places.replaceChildren(...visible.map((ramp, index) => {
     const card = document.createElement('article');
     card.className = 'place-card';
-    const icon = document.createElement('span'); icon.className = 'place-icon'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = '≈';
+    if (savedId && ramp.id === savedId) card.classList.add('saved');
     const info = document.createElement('div');
     const name = document.createElement('div'); name.className = 'place-name'; name.textContent = ramp.name;
+    info.append(name);
     if (ramp.verifiedAt) {
       const verified = document.createElement('span'); verified.className = 'verified-badge'; verified.textContent = 'Verifierad på plats';
-      name.append(verified);
+      info.append(verified);
     }
-    const meta = document.createElement('div'); meta.className = 'place-meta';
-    const type = ramp.id?.startsWith('app-') ? ramp.source === 'map' ? 'Tillagd via kartlänk' : `Tillagd via appen · GPS ±${Math.round(ramp.accuracyM)} m` : 'Sjösättningsplats';
-    meta.textContent = ramp.latitude == null ? 'Kartnål ej verifierad · ingår inte i avståndssortering' : selectedLocation ? `${Math.round(distanceKm(selectedLocation, ramp))} km fågelvägen · ${sort.value === 'distance' && index === 0 ? 'Närmast i listan' : type}` : type;
-    info.append(name, meta);
-    const actions = document.createElement('div'); actions.className = 'place-actions';
-    const googleUrl = ramp.mapUrl || ramp.googleUrl || (ramp.id ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ramp.latitude},${ramp.longitude}`)}` : '');
-    if (googleUrl) {
-      const google = document.createElement('a'); google.className = 'map-link google'; google.href = googleUrl; google.target = '_blank'; google.rel = 'noopener noreferrer'; google.textContent = 'Google Maps';
-      actions.append(google);
+    if (ramp.latitude == null || ramp.id?.startsWith('app-')) {
+      const meta = document.createElement('div'); meta.className = 'place-meta';
+      meta.textContent = ramp.latitude == null ? 'Kartnål ej verifierad · ingår inte i avståndssortering'
+        : ramp.source === 'map' ? 'Tillagd via kartlänk' : `Tillagd via appen · GPS ±${Math.round(ramp.accuracyM)} m`;
+      info.append(meta);
     }
-    if (googleUrl || ramp.latitude != null) {
-      const apple = document.createElement('a'); apple.className = 'map-link';
-      const params = new URLSearchParams(ramp.latitude != null ? { daddr: `${ramp.latitude},${ramp.longitude}`, dirflg: 'd' } : { q: ramp.name });
-      apple.href = `https://maps.apple.com/?${params}`; apple.target = '_blank'; apple.rel = 'noopener noreferrer';
-      apple.textContent = ramp.latitude != null ? 'Apple Kartor' : 'Sök i Apple Kartor';
-      actions.append(apple);
+    const actions = mapLinks(ramp);
+    card.append(info);
+    if (selectedLocation && ramp.latitude != null) {
+      const km = distanceKm(selectedLocation, ramp);
+      const distance = document.createElement('strong'); distance.className = 'distance';
+      const unit = document.createElement('small');
+      unit.textContent = km < 1 ? ' m' : ' km';
+      distance.append(String(Math.round(km < 1 ? km * 1000 : km)), unit);
+      card.append(distance);
+      if (nearest && index === 0) card.classList.add('nearest');
     }
-    card.append(icon, info);
     if (actions.childElementCount) card.append(actions);
     addComments(card, ramp);
     if (commentsConfig.apiUrl && ramp.id) addPlaceEditor(card, ramp);
     return card;
   }));
-  document.querySelector('#result-count').textContent = `${visible.length} ${visible.length === 1 ? 'plats' : 'platser'}`;
-  document.querySelector('#empty-state').hidden = visible.length > 0;
+  filterToggle.textContent = query ? 'Filter (1) & sortering' : 'Filter & sortering';
+  document.querySelector('#result-count').textContent = `${visible.length} ${visible.length === 1 ? 'plats' : 'platser'} · ${nearest ? 'Närmast först' : 'A–Ö'}`;
+  document.querySelector('#empty-state').hidden = !query || visible.length > 0;
 }
 
 function addPlaceEditor(card, ramp) {
@@ -407,9 +434,9 @@ function addPlaceEditor(card, ramp) {
         if (ramp.id?.startsWith('app-')) ramp.source = 'gps';
         ramp.mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${ramp.latitude},${ramp.longitude}`)}`;
       }
-      render();
+      render(ramp.id);
       refreshMap();
-      document.querySelector('#places-status').textContent = `${ramp.name} har uppdaterats.`;
+      placesStatus.textContent = `${ramp.name} har uppdaterats.`;
     } catch (error) { feedback.textContent = error.message || 'Platsen kunde inte ändras.'; save.disabled = false; }
   });
   remove.addEventListener('click', async () => {
@@ -421,49 +448,99 @@ function addPlaceEditor(card, ramp) {
       render();
       refreshMap();
       document.querySelector('#add-place-status').textContent = '';
-      document.querySelector('#places-status').textContent = `${ramp.name} har tagits bort.`;
+      placesStatus.textContent = `${ramp.name} har tagits bort.`;
     } catch (error) { feedback.textContent = error.message || 'Platsen kunde inte tas bort.'; remove.disabled = false; }
   });
 }
 
-filter.addEventListener('input', render);
-sort.addEventListener('change', render);
-document.querySelector('#location-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const name = document.querySelector('#location-input').value.trim();
-  if (name.length < 2) return;
-  results.replaceChildren(); status.textContent = 'Söker orter…';
+filterToggle.addEventListener('click', () => {
+  filters.hidden = !filters.hidden;
+  filterToggle.setAttribute('aria-expanded', String(!filters.hidden));
+});
+filter.addEventListener('input', () => render());
+sort.addEventListener('change', () => render());
+
+const locationInput = document.querySelector('#location-input');
+const locate = document.querySelector('#locate');
+let searchTimer;
+let searchRequest = 0;
+function resetSearch() {
+  clearTimeout(searchTimer);
+  results.replaceChildren();
+  status.textContent = '';
+  locate.disabled = false;
+  return ++searchRequest;
+}
+
+function selectLocation({ latitude, longitude, name }) {
+  resetSearch();
+  locationInput.value = name || '';
+  selectedLocation = { latitude, longitude, name: name || 'min position' };
+  filter.value = '';
+  filters.hidden = true;
+  filterToggle.setAttribute('aria-expanded', 'false');
+  sort.value = 'distance';
+  render();
+  showView(false);
+}
+
+async function searchLocation() {
+  const request = resetSearch();
+  const name = locationInput.value.trim();
+  if (name.length < 2) { status.textContent = 'Skriv minst två tecken.'; return; }
+  status.textContent = 'Söker orter…';
   try {
     const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
     url.search = new URLSearchParams({ name, count: '5', language: 'sv', countryCode: 'SE' });
-    const response = await fetch(url);
-    if (!response.ok) throw new Error('Ortssökningen svarar inte just nu.');
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error();
     const data = await response.json();
-    const matches = data.results || [];
+    if (request !== searchRequest) return;
+    const matches = (data.results || []).filter(match => Number.isFinite(match.latitude) && Number.isFinite(match.longitude));
     status.textContent = matches.length ? 'Välj rätt ort:' : 'Ingen svensk ort hittades. Prova en annan stavning.';
     for (const match of matches) {
       const button = document.createElement('button'); button.type = 'button';
       button.textContent = [match.name, match.admin1].filter(Boolean).join(', ');
-      button.addEventListener('click', () => {
-        selectedLocation = { latitude: match.latitude, longitude: match.longitude };
-        const ready = ramps.some(ramp => ramp.latitude != null);
-        sort.querySelector('[value="distance"]').disabled = !ready;
-        sort.value = ready ? 'distance' : 'name';
-        document.querySelector('#selected-location').hidden = false;
-        document.querySelector('#selected-location').textContent = ready ? `Vald ort: ${button.textContent}. Avstånd visas fågelvägen; du kan välja sortering i listan.` : `Vald ort: ${button.textContent}. Avståndssortering aktiveras när kartnålarnas koordinater har hämtats.`;
-        results.replaceChildren(); status.textContent = ''; render();
-        document.querySelector('#places-title').scrollIntoView({ behavior: 'smooth' });
-      });
+      button.addEventListener('click', () => selectLocation(match));
       results.append(button);
     }
-  } catch (error) { status.textContent = error.message || 'Ortssökningen misslyckades.'; }
+  } catch {
+    if (request === searchRequest) status.textContent = 'Ortssökningen svarar inte just nu. Försök igen.';
+  }
+}
+locationInput.addEventListener('input', () => {
+  resetSearch();
+  if (locationInput.value.trim().length >= 2) searchTimer = setTimeout(searchLocation, 300);
+});
+document.querySelector('#location-form').addEventListener('submit', event => {
+  event.preventDefault();
+  searchLocation();
+});
+locate.addEventListener('click', () => {
+  const request = resetSearch();
+  if (!navigator.geolocation) { status.textContent = 'Platsåtkomst saknas. Sök på en ort i stället.'; return; }
+  locate.disabled = true;
+  status.textContent = 'Hämtar din position…';
+  navigator.geolocation.getCurrentPosition(({ coords }) => {
+    if (request !== searchRequest) return;
+    if (![coords.latitude, coords.longitude, coords.accuracy].every(Number.isFinite) || coords.accuracy > 1000) {
+      locate.disabled = false;
+      status.textContent = 'Positionen är för osäker. Försök igen utomhus eller sök på en ort.';
+      return;
+    }
+    selectLocation(coords);
+  }, error => {
+    if (request !== searchRequest) return;
+    locate.disabled = false;
+    status.textContent = error.code === 1 ? 'Tillåt platsåtkomst eller sök på en ort.' : 'Positionen kunde inte hämtas. Försök igen eller sök på en ort.';
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
 });
 
 document.querySelector('#add-place-button').addEventListener('click', () => {
   if (!authToken) { pendingAddPlace = true; openLogin(); return; }
   const form = document.querySelector('#add-place-form');
   form.hidden = false;
-  form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  form.scrollIntoView({ block: 'center' });
   document.querySelector('#new-place-name').focus();
 });
 
@@ -545,20 +622,28 @@ document.querySelector('#add-place-form').addEventListener('submit', async event
     if (!response.ok) throw new Error(data.error || 'Platsen kunde inte sparas.');
     ramps.push(data.place);
     filter.value = '';
-    render();
+    showView(false, false);
+    render(data.place.id);
     refreshMap();
     form.reset(); form.hidden = true; capturedPosition = null;
     mapLinkStatus.replaceChildren();
     document.querySelector('#position-status').textContent = 'Positionen har inte hämtats.';
     feedback.textContent = location.hostname.includes('auth-preview') ? `${data.place.name} är sparad i förhandsversionen.` : `${data.place.name} är sparad och visas nu för alla.`;
-    [...places.querySelectorAll('.place-card')].find(card => card.dataset.placeId === data.place.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    [...places.querySelectorAll('.place-card')].find(card => card.dataset.placeId === data.place.id)?.scrollIntoView({ block: 'center' });
   } catch (error) { feedback.textContent = error.message || 'Platsen kunde inte sparas.'; }
   finally { save.disabled = !capturedPosition; }
 });
 
-fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`).then(response => { if (!response.ok) throw new Error(); return response.json(); }).then(async data => {
+const retry = document.querySelector('#retry');
+retry.addEventListener('click', loadPlaces);
+async function loadPlaces() {
+  retry.hidden = true;
+  placesStatus.textContent = 'Hämtar platser…';
   try {
-    const response = await fetch(`${commentsConfig.apiUrl}/places`);
+    const source = await fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`, { signal: AbortSignal.timeout(10000) });
+    if (!source.ok) throw new Error();
+    const data = await source.json();
+    const response = await fetch(`${commentsConfig.apiUrl}/places`, { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error();
     const added = await response.json();
     const overrides = new Map((added.overrides || []).map(row => [row.id, row]));
@@ -573,8 +658,13 @@ fetch(`ramps.json?v=${Math.floor(Date.now() / 60000)}`).then(response => { if (!
         ...(changedPosition ? { mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${override.latitude},${override.longitude}`)}` } : {}) };
     });
     ramps.push(...added.places);
+    placesStatus.textContent = '';
     render();
     refreshMap();
-  } catch { document.querySelector('#places-status').textContent = 'Platslistan kunde inte hämtas just nu. Försök igen senare.'; }
-  loadCommentCounts();
-}).catch(() => { places.textContent = 'Platslistan kunde inte laddas.'; });
+    loadCommentCounts();
+  } catch {
+    placesStatus.textContent = 'Platslistan kunde inte hämtas just nu.';
+    retry.hidden = false;
+  }
+}
+loadPlaces();

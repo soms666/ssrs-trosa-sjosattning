@@ -32,17 +32,102 @@ export function latestEnokPosition(data, now = Date.now()) {
   return { coordinates, reportedAt, speed: props.sog?.[0], stale: now - reportedAt > 30 * 60_000 };
 }
 
-export async function createPlacesMap(container, status, enokStatus, enokCredit, detailCard, apiUrl, getAuthToken) {
+// Group by screen distance so the same buttons work at any zoom.
+export function groupPins(pins, project) {
+  const groups = [];
+  for (const pin of pins) {
+    const { x, y } = project(pin.position);
+    const nearby = groups.find(group => Math.hypot(group.x - x, group.y - y) < 40);
+    if (nearby) nearby.pins.push(pin);
+    else groups.push({ x, y, pins: [pin] });
+  }
+  return groups.map(group => group.pins);
+}
+
+export function reportAge(reportedAt, now = Date.now()) {
+  const minutes = Math.max(0, Math.floor((now - reportedAt) / 60000));
+  if (minutes < 1) return 'nyss';
+  if (minutes < 60) return `för ${minutes} min sedan`;
+  if (minutes < 1440) return `för ${Math.floor(minutes / 60)} tim sedan`;
+  return `för ${Math.floor(minutes / 1440)} dygn sedan`;
+}
+
+export async function createPlacesMap(container, status, enokStatus, enokCredit, detailCard, apiUrl, getAuthToken, mapLinks) {
   const gl = await import('./assets/maplibre/maplibre-gl.mjs');
   gl.setWorkerUrl(new URL('./assets/maplibre/maplibre-gl-worker.mjs', import.meta.url).href);
   const map = new gl.Map({
     container,
     style: 'https://tiles.openfreemap.org/styles/liberty',
+    attributionControl: { compact: true },
     center: [17.3, 58.9],
     zoom: 8
   });
   map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right');
-  let markers = [];
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const refresh = document.querySelector('#enok-refresh');
+  const markers = [];
+  let selected;
+  let expiry;
+  function closeDetails() {
+    selected?.pin.removeAttribute('aria-pressed');
+    selected = null;
+    detailCard.hidden = true;
+    detailCard.replaceChildren();
+  }
+  function dismiss() {
+    const pin = selected?.pin;
+    closeDetails();
+    drawGroups();
+    (pin && !pin.hidden ? pin : map.getCanvas()).focus({ preventScroll: true });
+  }
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !detailCard.hidden && !document.querySelector('dialog[open]')) dismiss();
+  });
+  function updateAuth() {
+    if (!selected) return;
+    selected.form.hidden = !getAuthToken();
+    selected.loginHint.hidden = !!getAuthToken();
+  }
+  function drawGroups() {
+    for (const { pin, place } of markers) {
+      pin.setAttribute('aria-label', `Visa ${place.name} på kartan`);
+      pin.hidden = false;
+      pin.classList.remove('cluster');
+      pin.textContent = '';
+    }
+    for (const group of groupPins(markers.filter(item => item !== selected), point => map.project(point))) {
+      const first = group[0];
+      first.group = group;
+      if (group.length === 1) continue;
+      first.pin.classList.add('cluster');
+      first.pin.textContent = group.length;
+      first.pin.setAttribute('aria-label', `Visa grupp med ${group.length} platser`);
+      for (const item of group.slice(1)) item.pin.hidden = true;
+    }
+  }
+  map.on('zoomend', drawGroups);
+  function openGroup(group) {
+    closeDetails();
+    const bounds = new gl.LngLatBounds();
+    for (const item of group) bounds.extend(item.position);
+    if (map.getZoom() < 18 && (bounds.getWest() !== bounds.getEast() || bounds.getSouth() !== bounds.getNorth())) {
+      map.fitBounds(bounds, { padding: 64, maxZoom: 18, duration: motion.matches ? 0 : 350 });
+      return;
+    }
+    // Even identical coordinates must remain selectable.
+    const options = document.createElement('div'); options.className = 'location-results';
+    for (const item of group) {
+      const button = document.createElement('button'); button.textContent = item.place.name;
+      button.addEventListener('click', item.open);
+      options.append(button);
+    }
+    const close = document.createElement('button'); close.textContent = 'Stäng'; close.addEventListener('click', dismiss);
+    options.append(close);
+    detailCard.replaceChildren(options);
+    detailCard.hidden = false;
+    detailCard.focus({ preventScroll: true });
+  }
+
   let enokMarker;
   let enokRequest = 0;
   const weatherCache = new Map();
@@ -80,6 +165,8 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
 
   async function showEnok(focus = false) {
     const request = ++enokRequest;
+    refresh.disabled = true;
+    refresh.setAttribute('aria-busy', 'true');
     enokStatus.textContent = 'Hämtar Enoks senaste AIS-position…';
     try {
       const from = new Date(Date.now() - 365 * 24 * 60 * 60_000).toISOString();
@@ -89,6 +176,7 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
       if (request !== enokRequest) return;
       enokMarker?.remove();
       enokMarker = null;
+      clearTimeout(expiry);
       const position = latestEnokPosition(data);
       const checked = new Date().toLocaleTimeString('sv-SE');
       if (!position) {
@@ -97,21 +185,40 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
       }
       const time = new Date(position.reportedAt).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
       const pin = document.createElement('button');
-      pin.type = 'button'; pin.className = `enok-pin${position.stale ? ' stale' : ''}`; pin.textContent = 'ENOK'; pin.setAttribute('aria-label', `Rescue Enoks ${position.stale ? 'inaktuella' : 'aktuella'} AIS-position från ${time}`);
+      pin.type = 'button'; pin.textContent = 'ENOK'; pin.className = 'enok-pin';
       const popup = document.createElement('div'); popup.className = 'map-popup';
       const title = document.createElement('strong'); title.textContent = 'Rescue Enok';
-      const details = document.createElement('span'); details.textContent = `Senast kända AIS-position ${time}${Number.isFinite(position.speed) ? ` · ${position.speed.toFixed(1)} knop` : ''}${position.stale ? ' · Inaktuell position' : ''}`;
+      const details = document.createElement('p');
+      function displayReport(stale) {
+        const state = stale ? 'inaktuell, senast känd position' : 'aktuell position';
+        pin.classList.toggle('stale', stale);
+        pin.setAttribute('aria-label', `Rescue Enok · ${state} från ${time}`);
+        details.textContent = `${state} · ${time}${Number.isFinite(position.speed) ? ` · ${position.speed.toFixed(1)} knop` : ''}`;
+        enokStatus.textContent = `Rescue Enok · ${state}. Rapport ${time} (${reportAge(position.reportedAt)}). Kontrollerat ${checked}. Ny kontroll varje minut.`;
+      }
+      displayReport(position.stale);
+      if (!position.stale) expiry = setTimeout(() => displayReport(true), position.reportedAt + 30 * 60000 + 1 - Date.now());
       const link = document.createElement('a'); link.href = 'https://openwaters.io/ais/vessels/265607040-rescue-enok'; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Visa hos Open Waters AIS';
       popup.append(title, details, link);
-      enokMarker = new gl.Marker({ element: pin }).setLngLat(position.coordinates).setPopup(new gl.Popup({ offset: 16 }).setDOMContent(popup)).addTo(map);
-      enokStatus.textContent = `Rescue Enok · ${position.stale ? 'inaktuell, senast känd position' : 'aktuell position'} ${time}. Kontrollerat ${checked}; ny kontroll varje minut medan kartan är öppen.`;
+      enokMarker = new gl.Marker({ element: pin, anchor: 'bottom', offset: [0, -12] }).setLngLat(position.coordinates).setPopup(new gl.Popup({ offset: 56 }).setDOMContent(popup)).addTo(map);
       const aishub = document.createElement('a'); aishub.href = 'https://www.aishub.net/'; aishub.target = '_blank'; aishub.rel = 'noopener noreferrer'; aishub.textContent = 'AISHub';
       if (!enokCredit.querySelector('a[href="https://www.aishub.net/"]')) enokCredit.querySelector('a').after(' · ', aishub);
-      if (focus) map.flyTo({ center: position.coordinates, zoom: Math.max(map.getZoom(), 11) });
+      if (focus && !container.closest('section').hidden) {
+        closeDetails();
+        drawGroups();
+        map.easeTo({ center: position.coordinates, zoom: Math.max(map.getZoom(), 11), duration: motion.matches ? 0 : 400 });
+        container.scrollIntoView({ block: 'nearest' });
+      }
     } catch {
       if (request !== enokRequest) return;
+      clearTimeout(expiry);
       enokMarker?.remove(); enokMarker = null;
       enokStatus.textContent = 'AIS-positionen kunde inte hämtas. Försök igen senare.';
+    } finally {
+      if (request === enokRequest) {
+        refresh.disabled = false;
+        refresh.removeAttribute('aria-busy');
+      }
     }
   }
 
@@ -123,10 +230,9 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
   });
 
   function update(places) {
-    markers.forEach(marker => marker.remove());
-    markers = [];
-    detailCard.hidden = true;
-    detailCard.replaceChildren();
+    closeDetails();
+    markers.forEach(item => item.marker.remove());
+    markers.length = 0;
     const bounds = new gl.LngLatBounds();
     for (const place of places) {
       if (!Number.isFinite(place.latitude) || !Number.isFinite(place.longitude)) continue;
@@ -134,14 +240,14 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
       const pin = document.createElement('button');
       pin.type = 'button';
       pin.className = `map-pin${place.verifiedAt ? ' verified' : ''}`;
-      pin.setAttribute('aria-label', `Visa ${place.name} på kartan`);
       const popup = document.createElement('div'); popup.className = 'map-popup';
-      const close = document.createElement('button'); close.type = 'button'; close.className = 'map-detail-close'; close.textContent = 'Stäng platskort'; close.addEventListener('click', () => { detailCard.hidden = true; detailCard.replaceChildren(); });
-      const title = document.createElement('strong'); title.textContent = place.name; popup.append(title);
-      if (place.verifiedAt) { const verified = document.createElement('span'); verified.textContent = 'Verifierad på plats'; popup.append(verified); }
-      const google = document.createElement('a'); google.textContent = 'Google Maps'; google.href = place.mapUrl || place.googleUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.latitude},${place.longitude}`)}`; google.target = '_blank'; google.rel = 'noopener noreferrer';
-      const apple = document.createElement('a'); apple.textContent = 'Apple Kartor'; apple.href = `https://maps.apple.com/?${new URLSearchParams({ daddr: `${place.latitude},${place.longitude}`, dirflg: 'd' })}`; apple.target = '_blank'; apple.rel = 'noopener noreferrer';
-      const weather = document.createElement('p'); weather.textContent = 'SMHI-prognos: Hämtas…';
+      const close = document.createElement('button'); close.type = 'button'; close.className = 'map-detail-close';
+      close.textContent = '×'; close.setAttribute('aria-label', 'Stäng platskort'); close.addEventListener('click', dismiss);
+      const heading = document.createElement('div'); heading.className = 'detail-heading';
+      const title = document.createElement('strong'); title.textContent = place.name;
+      heading.append(title, close); popup.append(heading);
+      if (place.verifiedAt) { const verified = document.createElement('span'); verified.className = 'verified-badge'; verified.textContent = 'Verifierad på plats'; popup.append(verified); }
+      const weather = document.createElement('p'); weather.className = 'forecast'; weather.setAttribute('role', 'status');
       const weatherSource = document.createElement('a'); weatherSource.href = 'https://www.smhi.se/data/sok-oppna-data-i-utforskaren/meteorologisk-prognos-api'; weatherSource.target = '_blank'; weatherSource.rel = 'noopener noreferrer'; weatherSource.textContent = 'Källa: SMHI:s punktprognos, avrundade värden';
       const ice = document.createElement('p'); ice.textContent = 'Isläge: Hämtas…';
       const iceMap = document.createElement('a'); iceMap.href = 'https://www.smhi.se/vader/vader-till-havs/is-till-havs'; iceMap.target = '_blank'; iceMap.rel = 'noopener noreferrer'; iceMap.textContent = 'SMHI:s iskarta (kust, Mälaren, Vänern)';
@@ -164,14 +270,22 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
         } catch (error) { feedback.textContent = error.message || 'Kunde inte spara israpporten.'; }
         finally { button.disabled = false; }
       });
-      popup.prepend(close);
-      popup.append(google, apple, weather, weatherSource, ice, iceMap, loginHint, form);
-      pin.addEventListener('click', () => {
+      popup.append(mapLinks(place), weather, weatherSource, ice, iceMap, loginHint, form);
+      const item = { pin, position, place, form, loginHint, marker: new gl.Marker({ element: pin }).setLngLat(position).addTo(map) };
+      item.open = () => {
+        closeDetails();
+        selected = item;
+        updateAuth();
+        drawGroups();
+        pin.setAttribute('aria-pressed', 'true');
         detailCard.replaceChildren(popup);
         detailCard.hidden = false;
-        detailCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        detailCard.scrollTop = 0;
         detailCard.focus({ preventScroll: true });
-        form.hidden = !getAuthToken(); loginHint.hidden = !!getAuthToken();
+        container.scrollIntoView({ block: 'nearest' });
+        const offset = matchMedia('(max-width: 750px)').matches ? [0, -detailCard.offsetHeight / 2] : [detailCard.offsetWidth / 2, 0];
+        map.easeTo({ center: position, offset, duration: motion.matches ? 0 : 300 });
+        weather.setAttribute('aria-busy', 'true');
         weather.textContent = 'SMHI-prognos: Hämtas…';
         weatherFor(place).then(forecast => {
           if (!forecast) { weather.textContent = 'SMHI-prognos saknas just nu.'; return; }
@@ -180,16 +294,20 @@ export async function createPlacesMap(container, status, enokStatus, enokCredit,
           const direction = Number.isFinite(forecast.wind_from_direction) && forecast.wind_from_direction >= 0 && forecast.wind_from_direction <= 360
             ? ` från ${['N', 'NO', 'O', 'SO', 'S', 'SV', 'V', 'NV'][Math.round(forecast.wind_from_direction / 45) % 8]}` : '';
           const gust = Number.isFinite(forecast.wind_speed_of_gust) && forecast.wind_speed_of_gust < 100 ? `, byvind ${decimal.format(forecast.wind_speed_of_gust)} m/s` : '';
-          weather.textContent = `SMHI-prognos ${time} (uppdaterad ${created}): ${decimal.format(forecast.air_temperature)} °C, vind ${decimal.format(forecast.wind_speed)} m/s${direction}${gust}.`;
-        }).catch(() => { weather.textContent = 'SMHI-prognosen kunde inte hämtas.'; });
+          const stamp = document.createElement('small');
+          stamp.textContent = `SMHI ${time} · Uppdaterad ${created}`;
+          weather.replaceChildren(stamp, `${decimal.format(forecast.air_temperature)} °C · Vind ${decimal.format(forecast.wind_speed)} m/s${direction}${gust}`);
+        }).catch(() => { weather.textContent = 'SMHI-prognosen kunde inte hämtas.'; }).finally(() => weather.removeAttribute('aria-busy'));
         loadIce(place, ice);
-      });
-      markers.push(new gl.Marker({ element: pin }).setLngLat(position).addTo(map));
+      };
+      pin.addEventListener('click', () => item.group?.length > 1 && item !== selected ? openGroup(item.group) : item.open());
+      markers.push(item);
       bounds.extend(position);
     }
-    status.textContent = `${markers.length} av ${places.length} platser visas på kartan${markers.length < places.length ? '. Platser utan koordinater visas inte.' : '.'}`;
-    if (markers.length) map.fitBounds(bounds, { padding: 45, maxZoom: 12, duration: 0 });
+    status.textContent = `${markers.length} av ${places.length} platser · Tryck på en nål eller grupp.`;
+    if (markers.length) map.fitBounds(bounds, { padding: { top: 52, left: 44, right: 56, bottom: 76 }, maxZoom: 12, duration: 0 });
+    drawGroups();
   }
 
-  return { update, showEnok, resize: () => map.resize() };
+  return { update, showEnok, closeDetails, updateAuth, resize: () => map.resize() };
 }
