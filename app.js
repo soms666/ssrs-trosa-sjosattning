@@ -542,12 +542,15 @@ function clearSharedPlace() {
 }
 
 function openSharedPlace() {
-  const id = new URLSearchParams(location.hash.slice(1)).get('plats');
+  const target = new URLSearchParams(location.hash.slice(1));
+  const id = target.get('plats');
+  const view = target.get('vy');
   const message = document.querySelector('#shared-status');
   message.textContent = '';
   places.querySelector('.shared')?.classList.remove('shared');
-  if (!id) return;
+  if (!id && view !== 'platser') return;
   if (filter.value) { filter.value = ''; render(); }
+  if (!id) { showView(false); return; }
   showView(false, false);
   const card = [...places.children].find(item => item.dataset.placeId === id);
   if (!card) {
@@ -557,10 +560,17 @@ function openSharedPlace() {
   }
   card.classList.add('shared');
   card.tabIndex = -1;
+  const comments = view === 'kommentarer' ? card.querySelector('.comments') : null;
+  if (comments) comments.open = true;
   const reveal = () => {
     if (!card.isConnected || !card.classList.contains('shared')) return;
-    card.focus({ preventScroll: true });
-    card.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const focusTarget = comments?.querySelector('summary') || card;
+    focusTarget.focus({ preventScroll: true });
+    focusTarget.scrollIntoView({ block: 'center', behavior: 'instant' });
+    if (view === 'info') {
+      const place = ramps.find(place => place.id === id);
+      if (place) showInfo(place);
+    }
   };
   if (document.readyState === 'complete') reveal();
   else window.addEventListener('load', () => requestAnimationFrame(reveal), { once: true });
