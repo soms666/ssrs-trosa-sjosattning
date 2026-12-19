@@ -1,7 +1,7 @@
 const prefix = 'ssrs-enok-' + self.registration.scope + '-';
-const version = prefix + '9';
+const version = prefix + '10';
 const shell = [
-  './', 'app.js?v=enok-9', 'places.js?v=enok-8', 'styles.css?v=enok-8',
+  './', 'app.js?v=enok-10', 'places.js?v=enok-8', 'styles.css?v=enok-10',
   'comments-config.js?v=shared-login-2', 'manifest.webmanifest?v=enok-2',
   'assets/maplibre/maplibre-gl.css', 'assets/ssrs-svavare.jpeg',
   'assets/arrow-up-right.svg', 'assets/comment.svg', 'assets/share.svg', 'assets/sun.svg', 'assets/icon-32.png',
@@ -51,7 +51,10 @@ function notificationUrl(navigate) {
     const id = target.get('plats');
     const view = target.get('vy');
     const route = new URLSearchParams();
-    if (id && /^[A-Za-z0-9_-]{1,128}$/.test(id)) {
+    const announcement = target.get('meddelande');
+    if (announcement && /^[a-f0-9-]{36}$/.test(announcement)) {
+      route.set('meddelande', announcement);
+    } else if (id && /^[A-Za-z0-9_-]{1,128}$/.test(id)) {
       route.set('plats', id);
       if (view === 'info' || view === 'kommentarer') route.set('vy', view);
     } else if (view === 'platser') route.set('vy', view);

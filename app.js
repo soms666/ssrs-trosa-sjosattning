@@ -80,6 +80,76 @@ function closeMenu() {
   menuButton.setAttribute('aria-expanded', 'false');
 }
 
+const announcementDialog = document.querySelector('#announcement-dialog');
+const announcementList = document.querySelector('#announcement-list');
+const announcementStatus = document.querySelector('#announcement-status');
+let announcementRequest;
+
+async function openAnnouncements(selectedId) {
+  closeMenu();
+  if (!announcementDialog.open) announcementDialog.showModal();
+  announcementRequest?.abort();
+  const request = new AbortController();
+  announcementRequest = request;
+  announcementDialog.scrollTop = 0;
+  announcementList.replaceChildren();
+  announcementStatus.textContent = 'Hämtar meddelanden…';
+  try {
+    const query = selectedId ? '?' + new URLSearchParams({ id: selectedId }) : '';
+    const response = await fetch(`${commentsConfig.apiUrl}/announcements${query}`, {
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)])
+    });
+    if (!response.ok) throw new Error();
+    const { announcements } = await response.json();
+    if (request.signal.aborted) return;
+    let selected;
+    for (const { id, title, body, createdAt } of announcements) {
+      const article = document.createElement('article');
+      const heading = document.createElement('h3');
+      const time = document.createElement('time');
+      const message = document.createElement('p');
+      heading.textContent = title;
+      time.dateTime = createdAt;
+      time.textContent = new Date(createdAt).toLocaleString('sv-SE', {
+        dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm'
+      });
+      message.textContent = body;
+      article.append(heading, time, message);
+      announcementList.append(article);
+      if (id === selectedId) selected = article;
+    }
+    announcementStatus.textContent = selectedId && !selected ? 'Meddelandet finns inte i historiken.'
+      : announcements.length ? '' : 'Inga driftmeddelanden ännu.';
+    if (selected) {
+      selected.classList.add('selected');
+      selected.tabIndex = -1;
+      selected.focus({ preventScroll: true });
+      selected.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  } catch {
+    if (!request.signal.aborted) announcementStatus.textContent = 'Kunde inte hämta meddelanden. Kontrollera anslutningen och öppna historiken igen.';
+  }
+}
+
+function openAnnouncementLink() {
+  const id = new URLSearchParams(location.hash.slice(1)).get('meddelande');
+  if (id && /^[a-f0-9-]{36}$/.test(id)) openAnnouncements(id);
+}
+
+document.querySelector('#announcement-button').addEventListener('click', () => openAnnouncements());
+announcementDialog.addEventListener('close', () => {
+  announcementRequest?.abort();
+  if (new URLSearchParams(location.hash.slice(1)).has('meddelande')) {
+    const url = new URL(location.href);
+    url.hash = '';
+    url.searchParams.delete('notis');
+    history.replaceState(null, '', url.href);
+  }
+  menuButton.focus();
+});
+window.addEventListener('hashchange', openAnnouncementLink);
+openAnnouncementLink();
+
 menuButton.addEventListener('click', () => {
   siteMenu.hidden = !siteMenu.hidden;
   menuButton.setAttribute('aria-expanded', String(!siteMenu.hidden));

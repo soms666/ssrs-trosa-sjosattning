@@ -13,10 +13,10 @@
     <link rel="manifest" href="manifest.webmanifest?v=enok-2" />
     <link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
-    <link rel="stylesheet" href="styles.css?v=enok-8" />
+    <link rel="stylesheet" href="styles.css?v=enok-10" />
     <link rel="stylesheet" href="assets/maplibre/maplibre-gl.css" />
     <script src="comments-config.js?v=shared-login-2" defer></script>
-    <script type="module" src="app.js?v=enok-9"></script>
+    <script type="module" src="app.js?v=enok-10"></script>
   </head>
   <body id="top">
     <header class="topbar">
@@ -36,6 +36,7 @@
         </label>
         <button id="track-button" type="button" aria-haspopup="dialog">Följ Enok · AIS</button>
         <button id="push-button" type="button">Aktivera notiser</button>
+        <button id="announcement-button" type="button" aria-haspopup="dialog">Notishistorik</button>
         <button id="manage-button" class="auth-only" type="button" hidden>Hantera platser</button>
         <button id="auth-button" type="button">Logga in</button>
         <p id="offline-ready" role="status"></p>
@@ -225,6 +226,15 @@
       </form>
       <p class="info-offline">Du kan läsa sparad platsinfo offline. Ändringar kräver nät.</p>
       <p id="info-status" role="status"></p>
+    </dialog>
+
+    <dialog id="announcement-dialog" class="login-dialog" aria-labelledby="announcement-title">
+      <header class="announcement-header">
+        <h2 id="announcement-title">Notishistorik</h2>
+        <form method="dialog" class="login-actions"><button type="submit" autofocus>Stäng</button></form>
+      </header>
+      <p id="announcement-status" role="status"></p>
+      <div id="announcement-list"></div>
     </dialog>
 
     <dialog id="login-dialog" class="login-dialog" aria-labelledby="login-title">
