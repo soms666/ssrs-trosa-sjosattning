@@ -94,10 +94,12 @@ async function openAnnouncements(selectedId) {
   announcementDialog.scrollTop = 0;
   announcementList.replaceChildren();
   announcementStatus.textContent = 'Hämtar meddelanden…';
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; request.abort(); }, 10000);
   try {
     const query = selectedId ? '?' + new URLSearchParams({ id: selectedId }) : '';
     const response = await fetch(`${commentsConfig.apiUrl}/announcements${query}`, {
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)])
+      signal: request.signal
     });
     if (!response.ok) throw new Error();
     const { announcements } = await response.json();
@@ -127,7 +129,11 @@ async function openAnnouncements(selectedId) {
       selected.scrollIntoView({ block: 'center', behavior: 'instant' });
     }
   } catch {
-    if (!request.signal.aborted) announcementStatus.textContent = 'Kunde inte hämta meddelanden. Kontrollera anslutningen och öppna historiken igen.';
+    if (announcementRequest === request && announcementDialog.open && (timedOut || !request.signal.aborted)) {
+      announcementStatus.textContent = 'Kunde inte hämta meddelanden. Kontrollera anslutningen och öppna historiken igen.';
+    }
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
